@@ -1,0 +1,81 @@
+from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.db import models
+
+
+class UserManager(BaseUserManager):
+    """Manager for a user model that logs in with email instead of username."""
+
+    use_in_migrations = True
+
+    def _create_user(self, email, password, **extra_fields):
+        if not email:
+            raise ValueError("An email address is required.")
+        email = self.normalize_email(email).lower()
+        user = self.model(email=email, **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_user(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+        return self._create_user(email, password, **extra_fields)
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("role", User.Role.STAFF)
+
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superuser must have is_staff=True.")
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superuser must have is_superuser=True.")
+        return self._create_user(email, password, **extra_fields)
+
+
+class User(AbstractUser):
+    """
+    CampusMate user.
+
+    `role` drives application permissions (student vs. university staff).
+    Django's built-in `is_staff` flag only controls access to /admin/.
+    """
+
+    class Role(models.TextChoices):
+        STUDENT = "student", "Student"
+        STAFF = "staff", "Administrative Staff"
+
+    username = None
+    email = models.EmailField("email address", unique=True)
+    role = models.CharField(
+        max_length=20, choices=Role.choices, default=Role.STUDENT, db_index=True
+    )
+    student_id = models.CharField(max_length=20, blank=True)
+    department = models.CharField(max_length=120, blank=True)
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["first_name", "last_name"]
+
+    objects = UserManager()
+
+    class Meta:
+        ordering = ["email"]
+
+    def __str__(self) -> str:
+        return self.email
+
+    @property
+    def is_student(self) -> bool:
+        return self.role == self.Role.STUDENT
+
+    @property
+    def is_staff_role(self) -> bool:
+        return self.role == self.Role.STAFF
+
+    @property
+    def display_name(self) -> str:
+        full_name = self.get_full_name().strip()
+        if full_name:
+            return full_name
+        local_part = self.email.split("@")[0]
+        return local_part.replace(".", " ").replace("_", " ").replace("-", " ").title()
