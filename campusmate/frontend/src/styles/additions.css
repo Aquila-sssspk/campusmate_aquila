@@ -1,0 +1,123 @@
+/* =========================================
+   Additions for the React version
+   (loading, errors, pagination, link resets)
+========================================= */
+
+/* Links styled as existing button classes */
+a.nav-item,
+a.inquiry-item,
+a.quick-card,
+a.top-user,
+a.action-row {
+  color: inherit;
+}
+
+a.nav-item { color: #d0dae2; }
+a.nav-item:hover,
+a.nav-item.active { color: white; }
+a.inquiry-item { color: var(--text); }
+a.quick-card { display: block; }
+a.action-row { color: var(--navy); }
+a.icon-btn { display: inline-flex; }
+a.btn { display: inline-block; text-align: center; }
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Loading */
+.spinner-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 45px 15px;
+}
+
+.spinner-screen {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--border);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Errors */
+.form-error {
+  background: var(--red);
+  color: #a84f4a;
+  border-radius: 9px;
+  padding: 11px 14px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+
+.error-state p {
+  margin-bottom: 14px;
+}
+
+/* Toast variants */
+.toast-error { background: #a84f4a; }
+.toast-success { background: var(--navy); }
+
+/* Pagination */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+/* Staff inquiry response panel */
+.response-panel label {
+  display: block;
+  color: var(--navy);
+  font-weight: 600;
+  font-size: 12px;
+  margin: 12px 0 7px;
+}
+
+.response-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: -6px;
+  margin-bottom: 10px;
+}
+
+.progress-heading {
+  color: var(--navy);
+  font-size: 13px;
+  margin-top: 20px;
+}
+
+/* Delete button in tables */
+.table-action.danger { color: #a84f4a; }
+
+.announcement-grid > .empty-state,
+.announcement-grid > .spinner-wrap,
+.announcement-grid > .error-state {
+  grid-column: 1 / -1;
+}
+
+/* Links that use button classes */
+a.back-btn { display: inline-block; }
+a.text-btn { display: inline-block; }
+.announcement-row a.text-btn { font-size: 11px; margin-top: 5px; }
+a.table-action { display: inline-block; }
+a.top-user { text-decoration: none; }
