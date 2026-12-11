@@ -50,7 +50,6 @@ export default function Sidebar({ open }) {
         <div className="brand-logo" aria-hidden="true">K</div>
         <div>
           <h2>KBU Connect</h2>
-          <span>Student prototype</span>
         </div>
       </div>
 
