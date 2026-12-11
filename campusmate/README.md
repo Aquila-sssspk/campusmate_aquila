@@ -150,12 +150,18 @@ Notes:
 
 ## Demo accounts
 
+The login page has **Quick demo login** buttons for Student, Staff, Admin, International Office
+and International Department. They only fill in these sample credentials; the server checks
+the password and role as usual. Remove them before any real use.
+
 | Role | Email | Password | Notes |
 |---|---|---|---|
 | Student | `student@kbuconnect.test` | `Student@1234` | Sample Faculty of IT, Software Dev., Year 2; follows Trips, Clubs |
 | Student | `student2@kbuconnect.test` | `Student@1234` | Sample Faculty of Business, Marketing, Year 1 |
 | Staff | `staff@kbuconnect.test` | `Staff@1234` | Sample Student Affairs Office |
 | Staff | `staff2@kbuconnect.test` | `Staff@1234` | Sample Academic Office |
+| Staff | `intl.office@kbuconnect.test` | `Staff@1234` | Demo account publishing as "International Office" |
+| Staff | `intl.dept@kbuconnect.test` | `Staff@1234` | Demo account publishing as "International Department" |
 | Admin | `admin@kbuconnect.test` | `Admin@1234` | Manages all announcements; also a Django superuser (`/admin/`) |
 
 Staff and admin accounts can only be created by an admin (Django admin or `createsuperuser`).

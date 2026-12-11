@@ -6,6 +6,15 @@ import { homePathFor } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 
+// Demo-only shortcuts for the hackathon prototype. The server still checks each password and role.
+const DEMO_LOGINS = [
+  { label: "Student", email: "student@kbuconnect.test", password: "Student@1234" },
+  { label: "Staff", email: "staff@kbuconnect.test", password: "Staff@1234" },
+  { label: "Admin", email: "admin@kbuconnect.test", password: "Admin@1234" },
+  { label: "International Office", email: "intl.office@kbuconnect.test", password: "Staff@1234" },
+  { label: "International Department", email: "intl.dept@kbuconnect.test", password: "Staff@1234" },
+];
+
 export default function LoginPage() {
   const { user, login } = useAuth();
   const showToast = useToast();
@@ -23,12 +32,16 @@ export default function LoginPage() {
     setForm((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
+    signIn(form.email.trim(), form.password);
+  };
+
+  const signIn = async (email, password) => {
     setError("");
     setSubmitting(true);
     try {
-      const profile = await login(form.email.trim(), form.password, form.remember);
+      const profile = await login(email, password, form.remember);
       showToast(`Welcome back, ${profile.display_name.split(" ")[0]}!`);
       const home = homePathFor(profile);
       navigate(location.state?.from?.pathname || home, { replace: true });
@@ -124,12 +137,16 @@ export default function LoginPage() {
             New student? <Link to="/signup">Create an account</Link>
           </p>
           <div className="demo-accounts">
-            <strong>Demo accounts</strong>
-            <ul>
-              <li>Student: student@kbuconnect.test / Student@1234</li>
-              <li>Staff: staff@kbuconnect.test / Staff@1234</li>
-              <li>Admin: admin@kbuconnect.test / Admin@1234</li>
-            </ul>
+            <strong>Quick demo login</strong>
+            <p className="muted small-note">Sample accounts for judging the prototype. Not real people or offices.</p>
+            <div className="demo-login-grid">
+              {DEMO_LOGINS.map((d) => (
+                <button key={d.email} type="button" className="btn btn-outline btn-sm" disabled={submitting}
+                  onClick={() => signIn(d.email, d.password)} title={d.email}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
           </div>
         </form>
       </div>
