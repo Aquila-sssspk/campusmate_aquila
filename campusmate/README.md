@@ -139,7 +139,7 @@ and `/static`. Supabase provides Postgres. Config: `vercel.json`, `backend/pypro
 Notes:
 - `crons` in `vercel.json` calls the reminder worker daily at 08:00 Bangkok time (Hobby plans
   allow daily crons only). On Pro you can change the schedule to e.g. `*/5 * * * *`.
-- Without `SMTP_*` variables, reminders go to the dev outbox page and are **not delivered**.
+- Without `SMTP_*` variables, reminders are stored in the dev outbox table (Django admin) and are **not delivered**.
 - The database settings disable persistent connections, server-side cursors and prepared
   statements, as required by Supabase's transaction pooler. The test suite passes against
   PostgreSQL 16 locally; the Vercel deployment itself has not been verified from this repo.
