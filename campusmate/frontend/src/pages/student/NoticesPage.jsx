@@ -10,12 +10,16 @@ import { useToast } from "../../context/ToastContext";
 import { useAsync } from "../../hooks/useAsync";
 import { formatDateTime, relativeTime } from "../../utils/format";
 
-export default function NoticesPage() {
+/** The signed-in student's own private notices (the API only returns their own). */
+export function NoticeList({ onChange }) {
   const showToast = useToast();
   const { data, loading, error, reload, setData } = useAsync(() => campusApi.notices(), []);
   const [busy, setBusy] = useState(null);
 
-  const replace = (n) => setData((d) => ({ ...d, results: d.results.map((x) => (x.id === n.id ? n : x)) }));
+  const replace = (n) => {
+    setData((d) => ({ ...d, results: d.results.map((x) => (x.id === n.id ? n : x)) }));
+    onChange?.();
+  };
 
   const open = async (n) => {
     if (!n.read_at) replace(await campusApi.readNotice(n.id).catch(() => n));
@@ -34,12 +38,7 @@ export default function NoticesPage() {
   };
 
   return (
-    <section>
-      <PageHeading
-        eyebrow="ONLY FOR YOU"
-        title="Private notices"
-        description="Personal messages from university offices. Only you and the sending office can see them."
-      />
+    <>
       {loading && !data && <Spinner />}
       {error && <ErrorState error={error} onRetry={reload} />}
       {data && data.results.length === 0 && (
@@ -75,6 +74,19 @@ export default function NoticesPage() {
           );
         })}
       </div>
+    </>
+  );
+}
+
+export default function NoticesPage() {
+  return (
+    <section>
+      <PageHeading
+        eyebrow="ONLY FOR YOU"
+        title="Private notices"
+        description="Personal messages from university offices. Only you and the sending office can see them."
+      />
+      <NoticeList />
     </section>
   );
 }

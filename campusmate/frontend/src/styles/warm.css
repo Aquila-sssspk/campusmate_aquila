@@ -161,3 +161,10 @@ td strong { color: var(--charcoal); }
 }
 a.btn { display: inline-flex; text-decoration: none; }
 a.btn:hover { text-decoration: none; }
+.tab-count { display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #c2410c; color: white; font-size: 11.5px; font-weight: 700; line-height: 20px; text-align: center; }
+.tab-short { display: none; }
+@media (max-width: 767px) {
+  .seg-tab { white-space: nowrap; padding: 8px 10px; }
+  .tab-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tab-short { display: inline; }
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { announcementsApi } from "../../api/announcements";
+import { campusApi } from "../../api/campus";
 import AnnouncementCard from "../../components/announcements/AnnouncementCard";
 import EmptyState from "../../components/ui/EmptyState";
 import ErrorState from "../../components/ui/ErrorState";
@@ -12,17 +13,19 @@ import { CATEGORIES } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
 import { useDebounce } from "../../hooks/useDebounce";
+import { NoticeList } from "./NoticesPage";
 
 const PAGE_SIZE = 12;
 const TABS = [
   { value: "for_you", label: "For you" },
-  { value: "all", label: "All announcements" },
+  { value: "all", label: "All announcements", short: "All" },
 ];
 
 export default function FeedPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "all" ? "all" : "for_you";
+  const rawTab = params.get("tab");
+  const tab = rawTab === "all" || rawTab === "notices" ? rawTab : "for_you";
   const category = params.get("category") || "all";
   const [search, setSearch] = useState(params.get("q") || "");
   const [page, setPage] = useState(1);
@@ -40,9 +43,14 @@ export default function FeedPage() {
   useEffect(() => setParam("q", debouncedSearch), [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data, loading, error, reload } = useAsync(
-    () => announcementsApi.list({ tab, search: debouncedSearch, category, page, page_size: PAGE_SIZE }),
+    () => announcementsApi.list({ tab: tab === "notices" ? "for_you" : tab, search: debouncedSearch, category, page, page_size: PAGE_SIZE }),
     [tab, debouncedSearch, category, page]
   );
+
+  const notices = useAsync(() => campusApi.notices(), []);
+  const openNotices = (notices.data?.results || []).filter(
+    (n) => !n.read_at || (n.action_required && !n.completed_at)
+  ).length;
 
   const profileIncomplete = !user.faculty || !user.year_of_study;
   const filtering = Boolean(debouncedSearch) || category !== "all";
@@ -72,10 +80,38 @@ export default function FeedPage() {
             className={`seg-tab${tab === t.value ? " active" : ""}`}
             onClick={() => setParam("tab", t.value)}
           >
-            {t.label}
+            {t.short ? (
+              <>
+                <span className="tab-long">{t.label}</span>
+                <span className="tab-short" aria-hidden="true">{t.short}</span>
+              </>
+            ) : (
+              t.label
+            )}
           </button>
         ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "notices"}
+          className={`seg-tab${tab === "notices" ? " active" : ""}`}
+          onClick={() => setParam("tab", "notices")}
+        >
+          <span className="tab-long">Private notices</span>
+          <span className="tab-short" aria-hidden="true">Private</span>
+          {openNotices > 0 && (
+            <span className="tab-count" aria-label={`${openNotices} need attention`}>{openNotices}</span>
+          )}
+        </button>
       </div>
+
+      {tab === "notices" ? (
+        <>
+          <p className="muted small-note">Only you and the office that sent them can see these.</p>
+          <NoticeList onChange={notices.reload} />
+        </>
+      ) : (
+        <>
 
       <div className="filter-panel">
         <label htmlFor="feed-search" className="sr-only">Search announcements</label>
@@ -126,6 +162,8 @@ export default function FeedPage() {
       </div>
 
       {data && <Pagination page={page} count={data.count} pageSize={PAGE_SIZE} onChange={setPage} />}
+        </>
+      )}
     </section>
   );
 }
