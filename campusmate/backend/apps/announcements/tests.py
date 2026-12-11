@@ -245,3 +245,116 @@ class FeedAndPublishTests(APITestCase):
                  registration_deadline=timezone.now() - timedelta(minutes=1))
         self.client.force_authenticate(self.it2)
         self.assertEqual(self.client.post(f"{LIST_URL}{a.id}/click/").status_code, 400)
+
+
+PNG_1PX = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f"
+    b"\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+class DeletePosterAndRegistrationTests(APITestCase):
+    FORM = [
+        {"label": "Full name", "type": "text", "required": True},
+        {"label": "Student ID", "type": "text", "required": True},
+        {"label": "Phone number", "type": "tel", "required": True},
+        {"label": "Year of study", "type": "select", "required": False, "options": ["1", "2", "3", "4"]},
+    ]
+
+    def setUp(self):
+        self.student = User.objects.create_user(email="s@x.test", password="x")
+        self.staff = User.objects.create_user(email="a@x.test", password="x", role=User.Role.STAFF)
+        self.other = User.objects.create_user(email="b@x.test", password="x", role=User.Role.STAFF)
+        self.admin = User.objects.create_user(email="ad@x.test", password="x", role=User.Role.ADMIN)
+
+    def test_delete_owner_and_admin_only_any_status(self):
+        a = make(self.staff, status="published")
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.delete(f"{LIST_URL}{a.id}/").status_code, 403)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.delete(f"{LIST_URL}{a.id}/").status_code, 403)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.delete(f"{LIST_URL}{a.id}/").status_code, 204)
+        b = make(self.other, status="cancelled")
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.delete(f"{LIST_URL}{b.id}/").status_code, 204)
+        self.assertFalse(Announcement.objects.exists())
+
+    def _upload(self, a, data, name="p.png"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return self.client.post(f"{LIST_URL}{a.id}/poster/", {"file": SimpleUploadedFile(name, data)},
+                                format="multipart")
+
+    def test_poster_upload_validation_and_permissions(self):
+        a = make(self.staff, status="published")
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self._upload(a, PNG_1PX).status_code, 403)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self._upload(a, b"<script>alert(1)</script>", "x.png").status_code, 400)
+        self.assertEqual(self._upload(a, b"\x89PNG\r\n\x1a\n" + b"0" * (2 * 1024 * 1024)).status_code, 400)
+        r = self._upload(a, PNG_1PX)
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(r.data["poster_url"])
+        self.client.force_authenticate(self.student)
+        r = self.client.get(f"{LIST_URL}{a.id}/poster/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "image/png")
+
+    def test_form_builder_validation(self):
+        self.client.force_authenticate(self.staff)
+        base = {"title": "Trip with form", "description": "x", "category": "trips", "audience_all": True}
+        r = self.client.post(LIST_URL, {**base, "registration_enabled": True, "registration_fields": []}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post(LIST_URL, {**base, "registration_enabled": True,
+                                        "registration_fields": [{"label": "Pick", "type": "select"}]}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post(LIST_URL, {**base, "registration_enabled": True, "action_label": "Register now",
+                                        "registration_fields": self.FORM}, format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual([f["key"] for f in r.data["registration_fields"]],
+                         ["full_name", "student_id", "phone_number", "year_of_study"])
+
+    def test_student_registers_and_staff_sees_responses(self):
+        from apps.announcements.rules import clean_form_fields
+        fields, _ = clean_form_fields(self.FORM)
+        a = make(self.staff, status="published", registration_enabled=True, registration_fields=fields,
+                 registration_deadline=timezone.now() + timedelta(days=3))
+        url = f"{LIST_URL}{a.id}/register/"
+        self.client.force_authenticate(self.student)
+        r = self.client.post(url, {"answers": {"full_name": "Ploy", "phone_number": "abc"}}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("student_id", r.data["answers"])
+        self.assertIn("phone_number", r.data["answers"])
+        r = self.client.post(url, {"answers": {"full_name": "Ploy", "student_id": "6501",
+                                               "phone_number": "+66 81 234 5678", "year_of_study": "2"}},
+                             format="json")
+        self.assertEqual(r.status_code, 201, r.data)
+        # registering also saves the post
+        self.assertTrue(a.saves.filter(user=self.student).exists())
+        self.assertTrue(self.client.get(f"{LIST_URL}{a.id}/").data["is_registered"])
+        # only the owner/admin can read responses
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(f"{LIST_URL}{a.id}/responses/").status_code, 403)
+        self.client.force_authenticate(self.staff)
+        r = self.client.get(f"{LIST_URL}{a.id}/responses/")
+        self.assertEqual(r.data["count"], 1)
+        self.assertEqual(r.data["results"][0]["answers"]["student_id"], "6501")
+        csv_resp = self.client.get(f"{LIST_URL}{a.id}/responses/", {"export": "csv"})
+        self.assertIn("+66 81 234 5678", csv_resp.content.decode("utf-8-sig"))
+        r = self.client.get(f"{LIST_URL}manage/")
+        self.assertEqual(r.data["results"][0]["registrations_count"], 1)
+
+    def test_cannot_register_after_deadline(self):
+        from apps.announcements.rules import clean_form_fields
+        fields, _ = clean_form_fields(self.FORM[:1])
+        a = make(self.staff, status="published", registration_enabled=True, registration_fields=fields,
+                 registration_deadline=timezone.now() - timedelta(minutes=1))
+        self.client.force_authenticate(self.student)
+        r = self.client.post(f"{LIST_URL}{a.id}/register/", {"answers": {"full_name": "P"}}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_csv_formula_injection_neutralised(self):
+        from apps.announcements.views import _csv_safe
+        self.assertEqual(_csv_safe("=HYPERLINK(1)"), "'=HYPERLINK(1)")
+        self.assertEqual(_csv_safe("+66 81"), "+66 81")
+        self.assertEqual(_csv_safe("-cmd"), "'-cmd")

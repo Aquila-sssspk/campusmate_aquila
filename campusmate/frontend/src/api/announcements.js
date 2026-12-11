@@ -22,5 +22,20 @@ export const announcementsApi = {
   manage: (params) =>
     api.get("/announcements/manage/", { params: cleanParams(params) }).then((r) => r.data),
   stats: () => api.get("/announcements/stats/").then((r) => r.data),
+  uploadPoster: (id, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api
+      .post(`/announcements/${id}/poster/`, form, { headers: { "Content-Type": "multipart/form-data" } })
+      .then((r) => r.data);
+  },
+  removePoster: (id) => api.delete(`/announcements/${id}/poster/`),
+  posterBlob: (path) => api.get(path, { responseType: "blob" }).then((r) => r.data),
+  myRegistration: (id) => api.get(`/announcements/${id}/register/`).then((r) => r.data),
+  register: (id, answers) => api.post(`/announcements/${id}/register/`, { answers }).then((r) => r.data),
+  withdraw: (id) => api.delete(`/announcements/${id}/register/`),
+  responses: (id) => api.get(`/announcements/${id}/responses/`).then((r) => r.data),
+  responsesCsv: (id) =>
+    api.get(`/announcements/${id}/responses/`, { params: { export: "csv" }, responseType: "blob" }).then((r) => r.data),
   saved: (params) => api.get("/saved/", { params: cleanParams(params) }).then((r) => r.data),
 };

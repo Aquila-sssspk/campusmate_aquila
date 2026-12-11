@@ -89,3 +89,95 @@ def for_you_sort_key(announcement, followed_categories):
     followed = 0 if announcement.category in (followed_categories or []) else 1
     published = announcement.published_at.timestamp() if announcement.published_at else 0
     return (followed, -published)
+
+
+# ---------------------------------------------------------------------------
+# Custom registration forms
+# ---------------------------------------------------------------------------
+import re  # noqa: E402
+
+FIELD_TYPES = ("text", "textarea", "email", "tel", "number", "select")
+MAX_FIELDS = 15
+MAX_ANSWER_LENGTH = 1000
+_PHONE = re.compile(r"^\+?[0-9][0-9\s\-()]{5,19}$")
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _slug(text):
+    return re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")[:40]
+
+
+def clean_form_fields(fields):
+    """Validate and normalise a staff-defined form. Returns (fields, error_message)."""
+    if not isinstance(fields, list):
+        return None, "Form fields must be a list."
+    if len(fields) > MAX_FIELDS:
+        return None, f"A form can have at most {MAX_FIELDS} fields."
+    cleaned, keys = [], set()
+    for i, f in enumerate(fields, start=1):
+        if not isinstance(f, dict):
+            return None, f"Field {i} is invalid."
+        label = str(f.get("label", "")).strip()[:80]
+        if not label:
+            return None, f"Field {i} needs a label."
+        ftype = f.get("type", "text")
+        if ftype not in FIELD_TYPES:
+            return None, f"Field “{label}” has an unknown type."
+        key = _slug(f.get("key") or label) or f"field_{i}"
+        base, n = key, 2
+        while key in keys:
+            key, n = f"{base}_{n}", n + 1
+        keys.add(key)
+        options = []
+        if ftype == "select":
+            raw = f.get("options") or []
+            if isinstance(raw, str):
+                raw = raw.split(",")
+            options = [str(o).strip()[:80] for o in raw if str(o).strip()][:20]
+            if not options:
+                return None, f"Add at least one option to “{label}”."
+        cleaned.append(
+            {"key": key, "label": label, "type": ftype, "required": bool(f.get("required")), "options": options}
+        )
+    return cleaned, None
+
+
+def clean_answers(fields, answers):
+    """Validate a student's answers against the form. Returns (cleaned, errors)."""
+    answers = answers if isinstance(answers, dict) else {}
+    cleaned, errors = {}, {}
+    for f in fields:
+        value = answers.get(f["key"], "")
+        value = "" if value is None else str(value).strip()
+        if len(value) > MAX_ANSWER_LENGTH:
+            errors[f["key"]] = "This answer is too long."
+            continue
+        if not value:
+            if f.get("required"):
+                errors[f["key"]] = "This field is required."
+            cleaned[f["key"]] = ""
+            continue
+        t = f["type"]
+        if t == "email" and not _EMAIL.match(value):
+            errors[f["key"]] = "Enter a valid email address."
+        elif t == "tel" and not _PHONE.match(value):
+            errors[f["key"]] = "Enter a valid phone number."
+        elif t == "number" and not re.fullmatch(r"-?\d+(\.\d+)?", value):
+            errors[f["key"]] = "Enter a number."
+        elif t == "select" and value not in f.get("options", []):
+            errors[f["key"]] = "Choose one of the options."
+        cleaned[f["key"]] = value
+    return cleaned, errors
+
+
+def sniff_image_type(data: bytes):
+    """Return the MIME type for JPEG/PNG/WebP/GIF by magic bytes, else None."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    return None

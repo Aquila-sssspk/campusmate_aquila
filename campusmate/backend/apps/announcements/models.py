@@ -66,6 +66,11 @@ class Announcement(TimeStampedModel):
     action_label = models.CharField(max_length=40, blank=True)
     action_url = models.URLField(max_length=500, blank=True)
 
+    # In-app registration form built by staff. Each field:
+    # {"key": "phone", "label": "Phone number", "type": "tel", "required": true, "options": []}
+    registration_enabled = models.BooleanField(default=False)
+    registration_fields = models.JSONField(default=list, blank=True)
+
     publisher_name = models.CharField(
         max_length=120, blank=True, help_text="Office shown as the publisher."
     )
@@ -145,3 +150,30 @@ class ActionClick(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["announcement", "created_at"])]
+
+
+class AnnouncementPoster(models.Model):
+    """Poster image stored in the database (max 2 MB), so no external storage is needed."""
+
+    announcement = models.OneToOneField(
+        Announcement, on_delete=models.CASCADE, related_name="poster", primary_key=True
+    )
+    data = models.BinaryField()
+    content_type = models.CharField(max_length=40)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class RegistrationResponse(models.Model):
+    """A student's answers to an announcement's in-app registration form."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="registrations")
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="registrations")
+    answers = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "announcement"], name="unique_registration_per_user")
+        ]
+        ordering = ["created_at"]

@@ -19,6 +19,7 @@ import NotificationsPage from "./pages/student/NotificationsPage";
 import SavedPage from "./pages/student/SavedPage";
 
 import AnnouncementFormPage from "./pages/staff/AnnouncementFormPage";
+import ResponsesPage from "./pages/staff/ResponsesPage";
 import StaffDashboardPage from "./pages/staff/StaffDashboardPage";
 
 function HomeRedirect() {
@@ -58,6 +59,7 @@ export default function App() {
             <Route index element={<StaffDashboardPage />} />
             <Route path="announcements/new" element={<AnnouncementFormPage />} />
             <Route path="announcements/:id/edit" element={<AnnouncementFormPage />} />
+            <Route path="announcements/:id/responses" element={<ResponsesPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

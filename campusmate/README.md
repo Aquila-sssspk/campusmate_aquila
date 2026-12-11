@@ -29,6 +29,9 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | 24-hour deadline email reminder: durable jobs, idempotent worker, reschedule/cancel rules | ✅ |
 | Email: SMTP adapter + **local dev outbox** (not delivered) when SMTP is not configured | ✅ |
 | Staff dashboard: Draft / Published / Archived / Cancelled, create, edit, preview, publish, archive, cancel (with confirmation) | ✅ |
+| Delete announcements (owner/admin, with confirmation) | ✅ |
+| Poster image per announcement (JPG/PNG/WebP/GIF, ≤ 2 MB, stored in the database) | ✅ |
+| Custom in-app registration form per announcement (presets: name, student ID, phone, major, year + custom fields), profile pre-fill, edit/withdraw, staff response table and CSV download | ✅ |
 | Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
 | Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 
@@ -252,6 +255,8 @@ All endpoints except login/register/refresh/meta need `Authorization: Bearer <ac
   published posts; "All announcements" shows whether each one targets them.
 - A student with an incomplete profile only matches "All students" posts and fields their
   profile leaves empty are treated as not matching a restricted field.
+- **In-app registration** was added at the team's request (originally out of scope). Registering also
+  saves the post, so the student gets change notifications and the deadline reminder.
 - The CampusMate **inquiries** API is kept but its screens were removed from the UI because
   chat/comment-like features are out of scope for KBU Connect.
 
@@ -262,5 +267,7 @@ All endpoints except login/register/refresh/meta need `Authorization: Bearer <ac
   sent can, after the 15-minute stale-lock recovery, send that one reminder again.
 - The "For you" feed is computed in Python per request: fine for a demo, would need
   database-side filtering at scale.
-- No password reset, email verification, rate limiting beyond DRF throttles, or file uploads.
+- No password reset, email verification or rate limiting beyond DRF throttles.
+- Posters are stored in Postgres (fine for a demo; use object storage such as Supabase Storage at scale).
+  Only images are accepted; documents are linked, not uploaded.
 - Not deployed; no production hardening review beyond the existing CampusMate checklist.

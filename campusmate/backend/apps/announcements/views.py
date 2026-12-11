@@ -1,16 +1,27 @@
+import csv
+
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import ListAPIView
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.core.permissions import IsStaffRole, IsStaffRoleOrReadOnly, IsStudentRole
 
 from . import rules, services
-from .models import ActionClick, Announcement, AnnouncementView, SavedAnnouncement
+from .models import (
+    ActionClick,
+    Announcement,
+    AnnouncementPoster,
+    AnnouncementView,
+    RegistrationResponse,
+    SavedAnnouncement,
+)
 from .serializers import AnnouncementSerializer, ManagedAnnouncementSerializer
 
 SAVE_STATE_ORDER = {
@@ -20,6 +31,17 @@ SAVE_STATE_ORDER = {
     rules.REG_CLOSED: 3,
     rules.REG_CANCELLED: 4,
 }
+
+
+POSTER_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _registered_ids(user):
+    if not getattr(user, "is_student", False):
+        return set()
+    return set(
+        RegistrationResponse.objects.filter(user=user).values_list("announcement_id", flat=True)
+    )
 
 
 def _saved_ids(user):
@@ -46,12 +68,15 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
     ordering_fields = ()
 
     def get_queryset(self):
-        return Announcement.objects.visible_to(self.request.user).select_related("created_by")
+        return Announcement.objects.visible_to(self.request.user).select_related(
+            "created_by", "poster"
+        ).defer("poster__data")
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
         ctx["now"] = timezone.now()
         ctx["saved_ids"] = _saved_ids(self.request.user)
+        ctx["registered_ids"] = _registered_ids(self.request.user)
         return ctx
 
     def filter_queryset(self, queryset):
@@ -107,8 +132,7 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         services.ensure_can_manage(request.user, instance)
-        if instance.status != Announcement.Status.DRAFT:
-            raise ValidationError("Only drafts can be deleted. Archive or cancel published posts.")
+        # Deleting removes saves, notifications, reminders, registrations and metrics too.
         instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -156,9 +180,104 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
             ActionClick.objects.create(user=request.user, announcement=instance)
         return Response({"url": instance.action_url})
 
+    @action(
+        detail=True,
+        methods=["get", "post", "delete"],
+        permission_classes=[IsAuthenticated],
+        parser_classes=[MultiPartParser],
+    )
+    def poster(self, request, pk=None):
+        """GET the poster image; POST (multipart "file") or DELETE it as owner/admin."""
+        instance = self.get_object()
+        if request.method == "GET":
+            poster = AnnouncementPoster.objects.filter(announcement=instance).first()
+            if not poster:
+                return Response(status=status.HTTP_404_NOT_FOUND)
+            response = HttpResponse(bytes(poster.data), content_type=poster.content_type)
+            response["Cache-Control"] = "private, max-age=86400"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
+        services.ensure_can_manage(request.user, instance)
+        if request.method == "DELETE":
+            AnnouncementPoster.objects.filter(announcement=instance).delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        upload = request.FILES.get("file")
+        if not upload:
+            raise ValidationError({"file": "Choose an image file."})
+        if upload.size > POSTER_MAX_BYTES:
+            raise ValidationError({"file": "The poster must be 2 MB or smaller."})
+        data = upload.read()
+        content_type = rules.sniff_image_type(data)
+        if not content_type:
+            raise ValidationError({"file": "Use a JPG, PNG, WebP or GIF image."})
+        AnnouncementPoster.objects.update_or_create(
+            announcement=instance, defaults={"data": data, "content_type": content_type}
+        )
+        instance.save(update_fields=["updated_at"])
+        return Response(self.get_serializer(Announcement.objects.get(pk=instance.pk)).data)
+
+    @action(detail=True, methods=["get", "post", "delete"], permission_classes=[IsStudentRole],
+            parser_classes=[JSONParser])
+    def register(self, request, pk=None):
+        """A student's own registration: GET it, POST answers (create/update), DELETE to withdraw."""
+        instance = self.get_object()
+        existing = RegistrationResponse.objects.filter(user=request.user, announcement=instance).first()
+        if request.method == "GET":
+            return Response({"answers": existing.answers if existing else None,
+                             "submitted_at": existing.updated_at if existing else None})
+        if not instance.registration_enabled:
+            raise ValidationError("This announcement has no in-app registration form.")
+        state = rules.registration_state(instance, timezone.now())
+        if instance.status != Announcement.Status.PUBLISHED or state in (rules.REG_CLOSED, rules.REG_CANCELLED):
+            raise ValidationError("Registration is closed for this announcement.")
+        if request.method == "DELETE":
+            if existing:
+                existing.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        answers, errors = rules.clean_answers(instance.registration_fields, request.data.get("answers"))
+        if errors:
+            raise ValidationError({"answers": errors})
+        RegistrationResponse.objects.update_or_create(
+            user=request.user, announcement=instance, defaults={"answers": answers}
+        )
+        # Registering also saves the post, so deadline/location updates reach the student.
+        services.save_for_user(request.user, instance)
+        return Response({"answers": answers, "registered": True}, status=status.HTTP_201_CREATED if not existing else 200)
+
+    @action(detail=True, methods=["get"], permission_classes=[IsStaffRole])
+    def responses(self, request, pk=None):
+        """Registration responses for the owner or an admin. ?export=csv downloads a CSV."""
+        instance = self.get_object()
+        services.ensure_can_manage(request.user, instance)
+        rows = RegistrationResponse.objects.filter(announcement=instance).select_related("user")
+        fields = instance.registration_fields
+        if request.query_params.get("export") == "csv":
+            response = HttpResponse(content_type="text/csv; charset=utf-8")
+            response["Content-Disposition"] = f'attachment; filename="registrations-{instance.id}.csv"'
+            response.write("\ufeff")  # BOM so Excel opens Thai text correctly
+            writer = csv.writer(response)
+            writer.writerow(["Submitted at", "Account email"] + [f["label"] for f in fields])
+            for r in rows:
+                writer.writerow(
+                    [timezone.localtime(r.updated_at).strftime("%Y-%m-%d %H:%M"), r.user.email]
+                    + [_csv_safe(r.answers.get(f["key"], "")) for f in fields]
+                )
+            return response
+        return Response({
+            "fields": fields,
+            "count": rows.count(),
+            "results": [
+                {"id": r.id, "email": r.user.email, "name": r.user.display_name,
+                 "answers": r.answers, "submitted_at": r.updated_at}
+                for r in rows
+            ],
+        })
+
     @action(detail=False, methods=["get"], permission_classes=[IsStaffRole])
     def manage(self, request):
-        qs = Announcement.objects.managed_by(request.user).select_related("created_by")
+        qs = Announcement.objects.managed_by(request.user).select_related("created_by", "poster").defer(
+            "poster__data"
+        )
         status_filter = request.query_params.get("status")
         if status_filter in Announcement.Status.values:
             qs = qs.filter(status=status_filter)
@@ -166,6 +285,7 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
             unique_views=Count("views", distinct=True),
             current_saves=Count("saves", distinct=True),
             link_clicks=Count("clicks", distinct=True),
+            registrations_count=Count("registrations", distinct=True),
         ).order_by("-updated_at")
         page = self.paginate_queryset(qs)
         ser = ManagedAnnouncementSerializer(page, many=True, context=self.get_serializer_context())
@@ -181,6 +301,15 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         return Response(data)
 
 
+def _csv_safe(value):
+    """Prevent spreadsheet formula injection when staff open the CSV."""
+    value = str(value)
+    risky = value[:1] in ("=", "@", "\t", "\r") or (
+        value[:1] in ("+", "-") and not value[1:2].isdigit()
+    )
+    return "'" + value if risky else value
+
+
 class SavedAnnouncementsView(ListAPIView):
     """Saved posts: upcoming deadlines first; closed/cancelled stay visible at the end."""
 
@@ -191,10 +320,13 @@ class SavedAnnouncementsView(ListAPIView):
         ctx = super().get_serializer_context()
         ctx["now"] = timezone.now()
         ctx["saved_ids"] = _saved_ids(self.request.user)
+        ctx["registered_ids"] = _registered_ids(self.request.user)
         return ctx
 
     def get_queryset(self):
-        return Announcement.objects.filter(saves__user=self.request.user).select_related("created_by")
+        return Announcement.objects.filter(saves__user=self.request.user).select_related(
+            "created_by", "poster"
+        ).defer("poster__data")
 
     def list(self, request, *args, **kwargs):
         now = timezone.now()

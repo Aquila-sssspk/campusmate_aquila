@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { announcementsApi } from "../../api/announcements";
 import { getErrorMessage } from "../../api/client";
+import PosterImage from "../../components/announcements/PosterImage";
 import RegistrationBadge, { DeadlineLine, DemoBadge } from "../../components/announcements/RegistrationBadge";
+import RegistrationForm from "../../components/announcements/RegistrationForm";
 import ErrorState from "../../components/ui/ErrorState";
 import Spinner from "../../components/ui/Spinner";
 import StatusBadge from "../../components/ui/StatusBadge";
@@ -36,7 +38,9 @@ export default function AnnouncementDetailPage() {
   const state = item.registration_state;
   const regBlocked = state === "closed" || state === "cancelled";
   const deadlineFuture = item.registration_deadline && (state === "open" || state === "closing_soon");
-  const label = item.action_label || (item.registration_deadline ? "Register" : "View details");
+  const label = item.registration_enabled
+    ? "Open link"
+    : item.action_label || (item.registration_deadline ? "Register" : "View details");
 
   const toggleSave = async () => {
     setBusy(true);
@@ -93,6 +97,7 @@ export default function AnnouncementDetailPage() {
           {publisher && <StatusBadge status={item.status} label={item.status_display} />}
           <DemoBadge show={item.is_demo} />
         </div>
+        {item.poster_url && <PosterImage path={item.poster_url} alt={`Poster for ${item.title}`} className="detail-poster" />}
         <h1>{item.title}</h1>
         <p className="detail-meta">
           {item.publisher} · Last updated <time dateTime={item.updated_at}>{formatDateTime(item.updated_at)}</time>
@@ -149,6 +154,11 @@ export default function AnnouncementDetailPage() {
               {regBlocked ? (state === "cancelled" ? "Cancelled" : "Registration closed") : `${label} ↗`}
             </button>
           )}
+          {item.registration_enabled && user.role === "student" && !item.is_registered && !regBlocked && (
+            <a href="#reg-title" className="btn btn-primary">
+              {item.action_label || "Register"} ↓
+            </a>
+          )}
           {user.role === "student" && (
             <button
               type="button"
@@ -168,6 +178,13 @@ export default function AnnouncementDetailPage() {
         </div>
         {item.has_action && (
           <p className="muted small-note">Opens an external site. Clicking does not register you automatically.</p>
+        )}
+        {item.registration_enabled && user.role === "student" && <RegistrationForm announcement={item} onChange={reload} />}
+        {item.registration_enabled && item.can_manage && (
+          <p className="callout" role="note">
+            This post collects registrations in the app ({item.registration_fields.length} fields).{" "}
+            <Link to={`/staff/announcements/${item.id}/responses`}>View responses →</Link>
+          </p>
         )}
         {user.role === "student" && item.is_saved && deadlineFuture && (
           <p className="muted small-note">

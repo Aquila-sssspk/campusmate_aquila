@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { announcementsApi } from "../../api/announcements";
 import { getErrorMessage } from "../../api/client";
+import FormBuilder from "../../components/announcements/FormBuilder";
+import PosterImage from "../../components/announcements/PosterImage";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ErrorState from "../../components/ui/ErrorState";
 import PageHeading from "../../components/ui/PageHeading";
@@ -27,7 +29,11 @@ const EMPTY_FORM = {
   action_label: "",
   action_url: "",
   publisher_name: "",
+  registration_enabled: false,
+  registration_fields: [],
 };
+
+const POSTER_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function validate(form) {
   const errors = {};
@@ -42,7 +48,14 @@ function validate(form) {
     errors.audience = "Choose “All students” or at least one faculty, department or year.";
   if (form.action_url && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(form.action_url.trim()))
     errors.action_url = "Use a full link starting with https:// or http://";
-  if (form.action_label && !form.action_url) errors.action_url = "Add a link for the action button.";
+  if (form.action_label && !form.action_url && !form.registration_enabled)
+    errors.action_url = "Add a link, or turn on the in-app registration form below.";
+  if (form.registration_enabled && !form.registration_fields.length)
+    errors.registration_fields = "Add at least one field to the registration form.";
+  if (form.registration_fields.some((f) => !f.label.trim()))
+    errors.registration_fields = "Every form field needs a label.";
+  if (form.registration_fields.some((f) => f.type === "select" && !(f.options || []).some((o) => o.trim())))
+    errors.registration_fields = "Dropdown fields need at least one option.";
   if (form.registration_deadline && form.event_at && form.registration_deadline > form.event_at)
     errors.registration_deadline = "Registration should close before the event starts.";
   return errors;
@@ -64,6 +77,11 @@ export default function AnnouncementFormPage() {
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [posterFile, setPosterFile] = useState(null);
+  const [posterPreview, setPosterPreview] = useState(null);
+  const [removePoster, setRemovePoster] = useState(false);
+  const [posterError, setPosterError] = useState("");
 
   useEffect(() => {
     if (!isEdit) return undefined;
@@ -87,6 +105,8 @@ export default function AnnouncementFormPage() {
           action_label: item.action_label,
           action_url: item.action_url,
           publisher_name: item.publisher_name,
+          registration_enabled: item.registration_enabled,
+          registration_fields: item.registration_fields,
         });
       })
       .catch((err) => active && setLoadError(err))
@@ -103,6 +123,26 @@ export default function AnnouncementFormPage() {
       [key]: f[key].includes(value) ? f[key].filter((v) => v !== value) : [...f[key], value],
     }));
 
+  const choosePoster = (e) => {
+    const file = e.target.files?.[0];
+    setPosterError("");
+    if (!file) return;
+    if (!POSTER_TYPES.includes(file.type)) {
+      setPosterError("Use a JPG, PNG, WebP or GIF image.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setPosterError("The poster must be 2 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+    if (posterPreview) URL.revokeObjectURL(posterPreview);
+    setPosterFile(file);
+    setPosterPreview(URL.createObjectURL(file));
+    setRemovePoster(false);
+  };
+
   const payload = () => ({
     ...form,
     title: form.title.trim(),
@@ -112,6 +152,11 @@ export default function AnnouncementFormPage() {
     action_url: form.action_url.trim(),
     event_at: fromBangkokInput(form.event_at),
     registration_deadline: fromBangkokInput(form.registration_deadline),
+    registration_fields: form.registration_fields.map((f) => ({
+      ...f,
+      label: f.label.trim(),
+      options: (f.options || []).map((o) => o.trim()).filter(Boolean),
+    })),
   });
 
   /** mode: "draft" | "preview" | "publish" | "update" */
@@ -126,6 +171,8 @@ export default function AnnouncementFormPage() {
     setSaving(mode);
     try {
       const saved = isEdit ? await announcementsApi.update(id, payload()) : await announcementsApi.create(payload());
+      if (posterFile) await announcementsApi.uploadPoster(saved.id, posterFile);
+      else if (removePoster) await announcementsApi.removePoster(saved.id);
       if (mode === "publish") {
         await announcementsApi.publish(saved.id);
         showToast("Published. Matching students were notified.", "success");
@@ -157,6 +204,19 @@ export default function AnnouncementFormPage() {
     } finally {
       setSaving(null);
       setConfirmCancel(false);
+    }
+  };
+
+  const doDelete = async () => {
+    setSaving("delete");
+    try {
+      await announcementsApi.remove(id);
+      showToast("Announcement deleted.", "success");
+      navigate("/staff");
+    } catch (err) {
+      setServerError(getErrorMessage(err));
+      setSaving(null);
+      setConfirmDelete(false);
     }
   };
 
@@ -273,7 +333,51 @@ export default function AnnouncementFormPage() {
               {fieldError("action_url")}
             </div>
           </div>
-          <p className="muted small-note">No file uploads in this version: link to documents instead.</p>
+          <p className="muted small-note">Link to documents such as PDFs; images can be added as a poster below.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Poster (optional)</legend>
+          {(posterPreview || (original?.poster_url && !removePoster)) && (
+            <div className="poster-edit">
+              {posterPreview ? (
+                <img src={posterPreview} alt="New poster preview" className="detail-poster" />
+              ) : (
+                <PosterImage path={original.poster_url} alt="Current poster" className="detail-poster" />
+              )}
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => {
+                setPosterFile(null);
+                setPosterPreview(null);
+                setRemovePoster(Boolean(original?.poster_url));
+              }}>
+                Remove poster
+              </button>
+            </div>
+          )}
+          <label htmlFor="poster">Upload an image</label>
+          <input id="poster" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePoster}
+            aria-describedby="poster-help" />
+          <p id="poster-help" className="muted small-note">JPG, PNG, WebP or GIF, up to 2 MB. Shown on the card and the announcement page.</p>
+          {posterError && <p className="field-error" role="alert">{posterError}</p>}
+        </fieldset>
+
+        <fieldset>
+          <legend>Registration form (optional)</legend>
+          <label className="switch-row">
+            <input type="checkbox" checked={form.registration_enabled}
+              onChange={(e) => set("registration_enabled", e.target.checked)} />
+            Collect registrations in KBU Connect with my own form
+          </label>
+          {form.registration_enabled && (
+            <>
+              <p className="muted small-note">
+                Students fill this in on the announcement page (answers are pre-filled from their profile where possible).
+                The form closes automatically at the registration deadline. You can view and download responses from the dashboard.
+              </p>
+              <FormBuilder fields={form.registration_fields} onChange={(v) => set("registration_fields", v)}
+                error={errors.registration_fields} />
+            </>
+          )}
         </fieldset>
 
         <label htmlFor="publisher_name">Publisher shown to students</label>
@@ -287,6 +391,11 @@ export default function AnnouncementFormPage() {
         )}
 
         <div className="form-actions">
+          {isEdit && (
+            <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmDelete(true)} disabled={Boolean(saving)}>
+              Delete…
+            </button>
+          )}
           {isEdit && original?.status !== "draft" && (
             <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmCancel(true)} disabled={Boolean(saving)}>
               Cancel announcement…
@@ -320,6 +429,24 @@ export default function AnnouncementFormPage() {
         onConfirm={doCancel}
       >
         <p>Students who saved it get a cancellation notice, registration is disabled and pending email reminders stop. This cannot be undone.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        danger
+        busy={saving === "delete"}
+        title="Delete this announcement?"
+        confirmLabel="Yes, delete it"
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={doDelete}
+      >
+        <p>
+          <strong>{original?.title}</strong>
+        </p>
+        <p>
+          This permanently removes the announcement, its poster, registrations, saves and notifications. This cannot be
+          undone. To keep a record, archive or cancel it instead.
+        </p>
       </ConfirmDialog>
     </section>
   );

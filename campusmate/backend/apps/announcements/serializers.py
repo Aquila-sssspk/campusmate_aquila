@@ -23,6 +23,9 @@ class AnnouncementSerializer(serializers.ModelSerializer):
     is_saved = serializers.SerializerMethodField()
     can_manage = serializers.SerializerMethodField()
     has_action = serializers.SerializerMethodField()
+    poster_url = serializers.SerializerMethodField()
+    is_registered = serializers.SerializerMethodField()
+    registration_open = serializers.SerializerMethodField()
 
     class Meta:
         model = Announcement
@@ -47,6 +50,11 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "action_label",
             "action_url",
             "has_action",
+            "registration_enabled",
+            "registration_fields",
+            "registration_open",
+            "is_registered",
+            "poster_url",
             "publisher",
             "publisher_name",
             "created_by_name",
@@ -110,6 +118,28 @@ class AnnouncementSerializer(serializers.ModelSerializer):
     def get_has_action(self, obj) -> bool:
         return rules.is_safe_external_url(obj.action_url)
 
+    def get_poster_url(self, obj):
+        try:
+            poster = obj.poster
+        except Exception:  # noqa: BLE001 - RelatedObjectDoesNotExist
+            return None
+        return f"/announcements/{obj.id}/poster/?v={int(poster.updated_at.timestamp())}"
+
+    def get_is_registered(self, obj) -> bool:
+        registered = self.context.get("registered_ids")
+        return bool(registered) and obj.id in registered
+
+    def get_registration_open(self, obj) -> bool:
+        return obj.status == "published" and rules.registration_state(obj, self._now()) in (
+            rules.REG_NONE, rules.REG_OPEN, rules.REG_CLOSING_SOON
+        )
+
+    def validate_registration_fields(self, value):
+        fields, error = rules.clean_form_fields(value or [])
+        if error:
+            raise serializers.ValidationError(error)
+        return fields
+
     # ----- validation -----
     def validate_title(self, value: str) -> str:
         value = value.strip()
@@ -162,8 +192,14 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             attrs["audience_faculties"] = []
             attrs["audience_departments"] = []
             attrs["audience_years"] = []
-        if get("action_label") and not get("action_url"):
-            raise serializers.ValidationError({"action_url": "Add a link for the action button."})
+        if get("registration_enabled") and not get("registration_fields"):
+            raise serializers.ValidationError(
+                {"registration_fields": "Add at least one field to the registration form."}
+            )
+        if get("action_label") and not get("action_url") and not get("registration_enabled"):
+            raise serializers.ValidationError(
+                {"action_url": "Add a link, or turn on the in-app registration form."}
+            )
         deadline = get("registration_deadline")
         event_at = get("event_at")
         if deadline and event_at and deadline > event_at:
@@ -177,8 +213,11 @@ class ManagedAnnouncementSerializer(AnnouncementSerializer):
     """Adds engagement metrics for the staff dashboard."""
 
     unique_views = serializers.IntegerField(read_only=True)
+    registrations_count = serializers.IntegerField(read_only=True)
     current_saves = serializers.IntegerField(read_only=True)
     link_clicks = serializers.IntegerField(read_only=True)
 
     class Meta(AnnouncementSerializer.Meta):
-        fields = AnnouncementSerializer.Meta.fields + ("unique_views", "current_saves", "link_clicks")
+        fields = AnnouncementSerializer.Meta.fields + (
+            "unique_views", "current_saves", "link_clicks", "registrations_count"
+        )

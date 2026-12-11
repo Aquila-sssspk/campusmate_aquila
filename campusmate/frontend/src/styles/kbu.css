@@ -204,3 +204,33 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
   .topbar { display: none; }
   .toast { bottom: 84px; left: 12px; right: 12px; max-width: none; }
 }
+
+/* Posters */
+.card-poster { width: calc(100% + 46px); margin: -23px -23px 6px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 13px 13px 0 0; background: #eef2ff; display: block; }
+.detail-poster { width: 100%; max-height: 460px; object-fit: contain; border-radius: 12px; background: #f1f5f9; margin-bottom: 14px; display: block; }
+.poster-placeholder { background: linear-gradient(90deg, #eef2ff, #e0e7ff, #eef2ff); }
+.poster-edit { display: grid; gap: 8px; justify-items: start; margin-bottom: 10px; }
+.poster-edit .detail-poster { max-height: 260px; }
+
+/* Registration */
+.registered-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #dcfce7; color: var(--success); }
+.reg-form-panel { margin-top: 24px; padding: 18px; border: 2px solid #c7d2fe; border-radius: 14px; background: #fafaff; }
+.reg-form-panel h2 { font-size: 18px; color: var(--navy); margin-bottom: 4px; }
+.reg-form-panel.registered { border-color: #86efac; background: #f0fdf4; }
+.reg-form-panel.closed { border-color: var(--border); background: #f8fafc; }
+.reg-answers { display: grid; gap: 6px; margin: 10px 0; }
+.reg-answers div { display: flex; gap: 10px; flex-wrap: wrap; }
+.reg-answers dt { color: var(--muted); min-width: 140px; }
+.reg-answers dd { margin: 0; font-weight: 600; }
+.form-actions.left { justify-content: flex-start; }
+
+/* Form builder */
+.builder-list { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 12px; }
+.builder-row { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: white; display: grid; gap: 8px; }
+.builder-main { display: grid; grid-template-columns: 1fr 150px auto; gap: 8px; align-items: center; }
+.builder-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.text-btn.danger { color: var(--danger); }
+.switch-row.inline { margin: 0 !important; white-space: nowrap; }
+.chip:disabled { opacity: .45; cursor: default; }
+button.chip { font: inherit; }
+@media (max-width: 767px) { .builder-main { grid-template-columns: 1fr; } }

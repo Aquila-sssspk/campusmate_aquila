@@ -45,6 +45,7 @@ export default function StaffDashboardPage() {
         publish: "Published. Matching students were notified.",
         archive: "Archived. Students no longer see it in the feed.",
         cancel: "Cancelled. Students who saved it were notified and reminders stopped.",
+        remove: "Announcement deleted.",
       }[action];
       showToast(msg, "success");
       setConfirm(null);
@@ -120,6 +121,9 @@ export default function StaffDashboardPage() {
                 <div><dt>Unique student views</dt><dd>{item.unique_views}</dd></div>
                 <div><dt>Current saves</dt><dd>{item.current_saves}</dd></div>
                 <div><dt>Link clicks</dt><dd>{item.link_clicks}</dd></div>
+                {item.registration_enabled && (
+                  <div><dt>Registrations</dt><dd>{item.registrations_count}</dd></div>
+                )}
               </dl>
               {item.link_clicks > 0 && (
                 <p className="muted small-note">Link clicks count clicks on the external link, not completed registrations.</p>
@@ -142,11 +146,20 @@ export default function StaffDashboardPage() {
                   Archive
                 </button>
               )}
+              {item.registration_enabled && (
+                <Link to={`/staff/announcements/${item.id}/responses`} className="btn btn-outline btn-sm">
+                  Responses ({item.registrations_count})
+                </Link>
+              )}
               {item.status !== "cancelled" && item.status !== "draft" && (
                 <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setConfirm({ item, action: "cancel" })}>
                   Cancel
                 </button>
               )}
+              <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setConfirm({ item, action: "remove" })}
+                aria-label={`Delete ${item.title}`}>
+                Delete
+              </button>
             </div>
           </article>
         ))}
@@ -156,16 +169,18 @@ export default function StaffDashboardPage() {
       <ConfirmDialog
         open={Boolean(confirm)}
         busy={busy}
-        danger={confirm?.action === "cancel"}
+        danger={confirm?.action === "cancel" || confirm?.action === "remove"}
         title={
-          confirm?.action === "cancel"
+          confirm?.action === "remove"
+            ? "Delete this announcement?"
+            : confirm?.action === "cancel"
             ? "Cancel this announcement?"
             : confirm?.action === "archive"
               ? "Archive this announcement?"
               : "Publish this announcement?"
         }
         confirmLabel={
-          confirm?.action === "cancel" ? "Yes, cancel it" : confirm?.action === "archive" ? "Archive" : "Publish"
+          confirm?.action === "remove" ? "Yes, delete it" : confirm?.action === "cancel" ? "Yes, cancel it" : confirm?.action === "archive" ? "Archive" : "Publish"
         }
         onClose={() => setConfirm(null)}
         onConfirm={() => run(confirm.item, confirm.action)}
@@ -173,6 +188,9 @@ export default function StaffDashboardPage() {
         <p><strong>{confirm?.item.title}</strong></p>
         {confirm?.action === "cancel" && (
           <p>Students who saved it get a cancellation notice, registration is disabled and pending email reminders stop. This cannot be undone.</p>
+        )}
+        {confirm?.action === "remove" && (
+          <p>This permanently removes the announcement with its poster, registrations, saves and notifications. This cannot be undone. Archive or cancel it instead if you want to keep a record.</p>
         )}
         {confirm?.action === "archive" && <p>It will disappear from student feeds. Pending reminders stop.</p>}
         {confirm?.action === "publish" && (
