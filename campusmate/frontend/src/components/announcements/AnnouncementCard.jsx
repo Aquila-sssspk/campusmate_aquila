@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { formatDate } from "../../utils/format";
 import PosterImage from "./PosterImage";
+import SeatsBadge from "./SeatsBadge";
 import RegistrationBadge, { DeadlineLine, DemoBadge } from "./RegistrationBadge";
 
 export default function AnnouncementCard({ item, showEligibility = false }) {
@@ -12,6 +13,7 @@ export default function AnnouncementCard({ item, showEligibility = false }) {
       <div className="card-badges">
         <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
         <RegistrationBadge state={item.registration_state} />
+        <SeatsBadge item={item} />
         {item.is_registered && <span className="registered-badge">✓ Registered</span>}
         {item.is_saved && !item.is_registered && <span className="saved-badge">★ Saved</span>}
         <DemoBadge show={item.is_demo} />

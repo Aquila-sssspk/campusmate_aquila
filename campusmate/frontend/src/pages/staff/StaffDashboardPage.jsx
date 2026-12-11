@@ -122,7 +122,10 @@ export default function StaffDashboardPage() {
                 <div><dt>Current saves</dt><dd>{item.current_saves}</dd></div>
                 <div><dt>Link clicks</dt><dd>{item.link_clicks}</dd></div>
                 {item.registration_enabled && (
-                  <div><dt>Registrations</dt><dd>{item.registrations_count}</dd></div>
+                  <div>
+                    <dt>Registrations</dt>
+                    <dd>{item.registrations_count}{item.seat_limit ? ` / ${item.seat_limit} seats` : ""}</dd>
+                  </div>
                 )}
               </dl>
               {item.link_clicks > 0 && (

@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useMeta } from "../../hooks/useMeta";
 import { formatDateTime } from "../../utils/format";
+import AfterRegistration from "./AfterRegistration";
 
 const INPUT_TYPES = { text: "text", email: "email", tel: "tel", number: "text" };
 
@@ -68,11 +69,15 @@ export default function RegistrationForm({ announcement, onChange }) {
       setExisting({ answers, submitted_at: new Date().toISOString() });
       setEditing(false);
       showToast("You're registered! It's also in your Saved list.", "success");
+      window.scrollTo({ top: document.getElementById("reg-title")?.offsetTop || 0, behavior: "smooth" });
       onChange?.();
     } catch (err) {
       const fieldErrors = err.response?.data?.answers;
       if (fieldErrors && typeof fieldErrors === "object") setErrors(fieldErrors);
-      else showToast(getErrorMessage(err), "error");
+      else {
+        showToast(getErrorMessage(err), "error");
+        onChange?.(); // e.g. it just became full: refresh seats
+      }
     } finally {
       setBusy(false);
     }
@@ -97,6 +102,7 @@ export default function RegistrationForm({ announcement, onChange }) {
       <section className="reg-form-panel registered" aria-labelledby="reg-title">
         <h2 id="reg-title">✓ You're registered</h2>
         <p className="muted">Submitted {formatDateTime(existing.submitted_at)}</p>
+        <AfterRegistration info={announcement.after_registration} />
         <dl className="reg-answers">
           {fields.map((f) => (
             <div key={f.key}>
@@ -111,6 +117,15 @@ export default function RegistrationForm({ announcement, onChange }) {
             <button type="button" className="btn btn-danger-outline btn-sm" onClick={withdraw} disabled={busy}>Withdraw</button>
           </div>
         )}
+      </section>
+    );
+  }
+
+  if (open && announcement.seats_left === 0 && !existing) {
+    return (
+      <section className="reg-form-panel closed">
+        <h2 id="reg-title">This activity is full</h2>
+        <p className="muted">All {announcement.seat_limit} seats have been taken. Save it to hear about changes.</p>
       </section>
     );
   }

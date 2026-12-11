@@ -129,9 +129,6 @@ a:hover { text-decoration: underline; }
 .notification-btn { position: relative; }
 
 /* Outbox */
-.outbox-list { display: grid; gap: 12px; }
-.outbox-item header { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.outbox-body { white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #f8fafc; padding: 12px; border-radius: 8px; margin-top: 8px; overflow-x: auto; }
 
 /* Forms */
 fieldset { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 18px 0 6px; }
@@ -234,3 +231,14 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .chip:disabled { opacity: .45; cursor: default; }
 button.chip { font: inherit; }
 @media (max-width: 767px) { .builder-main { grid-template-columns: 1fr; } }
+
+/* Seats + after-registration */
+.seats-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #e0f2fe; color: #075985; }
+.seats-badge.low { background: #fef3c7; color: var(--warn); }
+.seats-badge.full { background: #fee2e2; color: var(--danger); }
+.seat-input { max-width: 180px; }
+.after-reg { margin: 12px 0; padding: 14px; border-radius: 12px; background: white; border: 1px dashed #86efac; display: grid; gap: 8px; justify-items: start; }
+.after-reg-title { font-weight: 700; color: var(--success); }
+.after-reg-message { white-space: pre-line; overflow-wrap: anywhere; }
+.qr-image { width: 220px; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: white; }
+.after-reg-editor { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }

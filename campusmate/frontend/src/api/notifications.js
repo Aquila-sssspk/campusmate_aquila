@@ -5,7 +5,6 @@ export const notificationsApi = {
   unreadCount: () => api.get("/notifications/unread-count/").then((r) => r.data.unread),
   markRead: (id) => api.post(`/notifications/${id}/read/`),
   markAllRead: () => api.post("/notifications/read-all/"),
-  outbox: (params) => api.get("/outbox/", { params }).then((r) => r.data),
 };
 
 let metaPromise = null;

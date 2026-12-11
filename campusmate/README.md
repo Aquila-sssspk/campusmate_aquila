@@ -32,6 +32,8 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | Delete announcements (owner/admin, with confirmation) | ✅ |
 | Poster image per announcement (JPG/PNG/WebP/GIF, ≤ 2 MB, stored in the database) | ✅ |
 | Custom in-app registration form per announcement (presets: name, student ID, phone, major, year + custom fields), profile pre-fill, edit/withdraw, staff response table and CSV download | ✅ |
+| Optional seat limit (enforced on the server with a row lock; "N of M seats left" / "Full") | ✅ |
+| After-registration info shown only to registered students: message, link (e.g. LINE group) and image (e.g. LINE QR) | ✅ |
 | Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
 | Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 
@@ -158,7 +160,7 @@ Staff and admin accounts can only be created by an admin (Django admin or `creat
 
 | Variable | Meaning |
 |---|---|
-| `SMTP_HOST` | Empty → **local dev outbox**: emails are saved in the database and shown at **Email outbox (dev)** in the app. They are **not delivered**. Set it to send through a real SMTP server. |
+| `SMTP_HOST` | Empty → **local dev outbox**: emails are saved in the database (Django admin → Email outboxs, or `GET /api/outbox/` as an admin). They are **not delivered**. Set it to send through a real SMTP server. |
 | `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS` | SMTP connection settings |
 | `EMAIL_FROM` | Sender address |
 | `FRONTEND_URL` | Base URL used for links inside emails |
@@ -204,8 +206,9 @@ deadline moved into the last 24 h) and duplicate prevention.
 3. **Reminder appears in the local email outbox.** Run the worker as if it were ~24 hours
    before the deadline:
    `python manage.py process_reminders --simulate-now "<deadline minus 23h59m, with +07:00>"`.
-   Run it again to show `sent=0` (no duplicates). As the student, open **Email outbox (dev)**:
-   the reminder is there, clearly marked **Not delivered (dev outbox)**.
+   Run it again to show `sent=0` (no duplicates). Open Django admin (`/admin/`, admin account) →
+   **Email outboxs**: the reminder is there with transport `dev-outbox` (not delivered).
+   The in-app outbox page was removed at the team's request.
 4. **Staff changes the location.** As staff, **Edit** the trip, change the location and
    **Save changes**. The banner explains no new "new announcement" notification is sent.
    The dashboard shows unique views, saves and link clicks.
@@ -235,7 +238,7 @@ All endpoints except login/register/refresh/meta need `Authorization: Bearer <ac
 | GET | `/api/announcements/manage/?status=` | Staff / Admin | Dashboard list with metrics |
 | GET | `/api/saved/` | Student | Saved list |
 | GET | `/api/notifications/`, POST `/api/notifications/{id}/read/`, `/read-all/` | Signed in | Own inbox only |
-| GET | `/api/outbox/` | Signed in | Own emails (admins: all) |
+| GET | `/api/outbox/` | Admin | Email log (not shown in the UI) |
 
 ## Assumptions and design decisions
 

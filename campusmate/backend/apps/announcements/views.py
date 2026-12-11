@@ -1,5 +1,6 @@
 import csv
 
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
@@ -15,6 +16,7 @@ from apps.core.permissions import IsStaffRole, IsStaffRoleOrReadOnly, IsStudentR
 
 from . import rules, services
 from .models import (
+    AfterRegistrationImage,
     ActionClick,
     Announcement,
     AnnouncementPoster,
@@ -34,6 +36,19 @@ SAVE_STATE_ORDER = {
 
 
 POSTER_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _read_image_upload(request):
+    upload = request.FILES.get("file")
+    if not upload:
+        raise ValidationError({"file": "Choose an image file."})
+    if upload.size > POSTER_MAX_BYTES:
+        raise ValidationError({"file": "The image must be 2 MB or smaller."})
+    data = upload.read()
+    content_type = rules.sniff_image_type(data)
+    if not content_type:
+        raise ValidationError({"file": "Use a JPG, PNG, WebP or GIF image."})
+    return data, content_type
 
 
 def _registered_ids(user):
@@ -69,8 +84,8 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Announcement.objects.visible_to(self.request.user).select_related(
-            "created_by", "poster"
-        ).defer("poster__data")
+            "created_by", "poster", "after_registration_image"
+        ).defer("poster__data", "after_registration_image__data")
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
@@ -78,6 +93,23 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         ctx["saved_ids"] = _saved_ids(self.request.user)
         ctx["registered_ids"] = _registered_ids(self.request.user)
         return ctx
+
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if page is not None:
+            ids = [a.id for a in page]
+            self._registration_counts = dict(
+                RegistrationResponse.objects.filter(announcement_id__in=ids)
+                .values_list("announcement_id")
+                .annotate(n=Count("id"))
+            )
+        return page
+
+    def get_serializer(self, *args, **kwargs):
+        if hasattr(self, "_registration_counts"):
+            kwargs.setdefault("context", self.get_serializer_context())
+            kwargs["context"]["registration_counts"] = self._registration_counts
+        return super().get_serializer(*args, **kwargs)
 
     def filter_queryset(self, queryset):
         params = self.request.query_params
@@ -201,19 +233,45 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         if request.method == "DELETE":
             AnnouncementPoster.objects.filter(announcement=instance).delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
-        upload = request.FILES.get("file")
-        if not upload:
-            raise ValidationError({"file": "Choose an image file."})
-        if upload.size > POSTER_MAX_BYTES:
-            raise ValidationError({"file": "The poster must be 2 MB or smaller."})
-        data = upload.read()
-        content_type = rules.sniff_image_type(data)
-        if not content_type:
-            raise ValidationError({"file": "Use a JPG, PNG, WebP or GIF image."})
+        data, content_type = _read_image_upload(request)
         AnnouncementPoster.objects.update_or_create(
             announcement=instance, defaults={"data": data, "content_type": content_type}
         )
         instance.save(update_fields=["updated_at"])
+        return Response(self.get_serializer(Announcement.objects.get(pk=instance.pk)).data)
+
+    @action(
+        detail=True,
+        methods=["get", "post", "delete"],
+        permission_classes=[IsAuthenticated],
+        parser_classes=[MultiPartParser],
+        url_path="after-registration-image",
+    )
+    def after_registration_image(self, request, pk=None):
+        """Image for registered students only (e.g. LINE QR). Owner/admin upload or delete."""
+        instance = self.get_object()
+        is_manager = services.can_manage(request.user, instance)
+        if request.method == "GET":
+            registered = RegistrationResponse.objects.filter(
+                user=request.user, announcement=instance
+            ).exists()
+            if not (is_manager or registered):
+                return Response({"detail": "Register first to see this."}, status=status.HTTP_403_FORBIDDEN)
+            image = AfterRegistrationImage.objects.filter(announcement=instance).first()
+            if not image:
+                return Response(status=status.HTTP_404_NOT_FOUND)
+            response = HttpResponse(bytes(image.data), content_type=image.content_type)
+            response["Cache-Control"] = "private, max-age=3600"
+            response["X-Content-Type-Options"] = "nosniff"
+            return response
+        services.ensure_can_manage(request.user, instance)
+        if request.method == "DELETE":
+            AfterRegistrationImage.objects.filter(announcement=instance).delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        data, content_type = _read_image_upload(request)
+        AfterRegistrationImage.objects.update_or_create(
+            announcement=instance, defaults={"data": data, "content_type": content_type}
+        )
         return Response(self.get_serializer(Announcement.objects.get(pk=instance.pk)).data)
 
     @action(detail=True, methods=["get", "post", "delete"], permission_classes=[IsStudentRole],
@@ -237,12 +295,26 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         answers, errors = rules.clean_answers(instance.registration_fields, request.data.get("answers"))
         if errors:
             raise ValidationError({"answers": errors})
-        RegistrationResponse.objects.update_or_create(
-            user=request.user, announcement=instance, defaults={"answers": answers}
-        )
+        with transaction.atomic():
+            # Lock the announcement row so two students can't take the last seat at once.
+            locked = Announcement.objects.select_for_update().get(pk=instance.pk)
+            if locked.seat_limit and not existing:
+                taken = RegistrationResponse.objects.filter(announcement=locked).count()
+                if taken >= locked.seat_limit:
+                    raise ValidationError("Sorry, this activity is full. No seats are left.")
+            RegistrationResponse.objects.update_or_create(
+                user=request.user, announcement=instance, defaults={"answers": answers}
+            )
         # Registering also saves the post, so deadline/location updates reach the student.
         services.save_for_user(request.user, instance)
-        return Response({"answers": answers, "registered": True}, status=status.HTTP_201_CREATED if not existing else 200)
+        instance.refresh_from_db()
+        data = self.get_serializer(instance, context={
+            **self.get_serializer_context(), "registered_ids": _registered_ids(request.user)
+        }).data
+        return Response(
+            {"answers": answers, "registered": True, "announcement": data},
+            status=status.HTTP_201_CREATED if not existing else status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["get"], permission_classes=[IsStaffRole])
     def responses(self, request, pk=None):
@@ -275,9 +347,9 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], permission_classes=[IsStaffRole])
     def manage(self, request):
-        qs = Announcement.objects.managed_by(request.user).select_related("created_by", "poster").defer(
-            "poster__data"
-        )
+        qs = Announcement.objects.managed_by(request.user).select_related(
+            "created_by", "poster", "after_registration_image"
+        ).defer("poster__data", "after_registration_image__data")
         status_filter = request.query_params.get("status")
         if status_filter in Announcement.Status.values:
             qs = qs.filter(status=status_filter)
@@ -288,7 +360,9 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
             registrations_count=Count("registrations", distinct=True),
         ).order_by("-updated_at")
         page = self.paginate_queryset(qs)
-        ser = ManagedAnnouncementSerializer(page, many=True, context=self.get_serializer_context())
+        ctx = self.get_serializer_context()
+        ctx["registration_counts"] = getattr(self, "_registration_counts", None)
+        ser = ManagedAnnouncementSerializer(page, many=True, context=ctx)
         return self.get_paginated_response(ser.data)
 
     @action(detail=False, methods=["get"], permission_classes=[IsStaffRole])
@@ -325,8 +399,8 @@ class SavedAnnouncementsView(ListAPIView):
 
     def get_queryset(self):
         return Announcement.objects.filter(saves__user=self.request.user).select_related(
-            "created_by", "poster"
-        ).defer("poster__data")
+            "created_by", "poster", "after_registration_image"
+        ).defer("poster__data", "after_registration_image__data")
 
     def list(self, request, *args, **kwargs):
         now = timezone.now()

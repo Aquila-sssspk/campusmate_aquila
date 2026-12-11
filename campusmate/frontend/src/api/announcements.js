@@ -30,6 +30,16 @@ export const announcementsApi = {
       .then((r) => r.data);
   },
   removePoster: (id) => api.delete(`/announcements/${id}/poster/`),
+  uploadAfterImage: (id, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api
+      .post(`/announcements/${id}/after-registration-image/`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data);
+  },
+  removeAfterImage: (id) => api.delete(`/announcements/${id}/after-registration-image/`),
   posterBlob: (path) => api.get(path, { responseType: "blob" }).then((r) => r.data),
   myRegistration: (id) => api.get(`/announcements/${id}/register/`).then((r) => r.data),
   register: (id, answers) => api.post(`/announcements/${id}/register/`, { answers }).then((r) => r.data),

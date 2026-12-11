@@ -57,9 +57,6 @@ export default function Sidebar({ open }) {
               )}
             </NavLink>
           ))}
-          <NavLink to="/outbox" className={navClass}>
-            <span aria-hidden="true">✉</span> Email outbox (dev)
-          </NavLink>
         </nav>
       </div>
 

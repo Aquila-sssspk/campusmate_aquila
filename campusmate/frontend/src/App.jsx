@@ -10,7 +10,6 @@ import { UnreadProvider } from "./context/UnreadContext";
 import LoginPage from "./pages/auth/LoginPage";
 import SignupPage from "./pages/auth/SignupPage";
 import NotFoundPage from "./pages/shared/NotFoundPage";
-import OutboxPage from "./pages/shared/OutboxPage";
 import ProfilePage from "./pages/shared/ProfilePage";
 
 import AnnouncementDetailPage from "./pages/student/AnnouncementDetailPage";
@@ -43,7 +42,6 @@ export default function App() {
         >
           <Route index element={<HomeRedirect />} />
           <Route path="profile" element={<ProfilePage />} />
-          <Route path="outbox" element={<OutboxPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           {/* Detail page is shared: students read it, staff use it as preview. */}
           <Route path="announcements/:id" element={<AnnouncementDetailPage />} />

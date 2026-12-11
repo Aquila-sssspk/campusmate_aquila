@@ -26,6 +26,16 @@ class AnnouncementSerializer(serializers.ModelSerializer):
     poster_url = serializers.SerializerMethodField()
     is_registered = serializers.SerializerMethodField()
     registration_open = serializers.SerializerMethodField()
+    seats_taken = serializers.SerializerMethodField()
+    seats_left = serializers.SerializerMethodField()
+    after_registration = serializers.SerializerMethodField()
+    after_registration_message = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=2000
+    )
+    after_registration_link = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=500
+    )
+    seat_limit = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=100000)
 
     class Meta:
         model = Announcement
@@ -53,6 +63,12 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "registration_enabled",
             "registration_fields",
             "registration_open",
+            "seat_limit",
+            "seats_taken",
+            "seats_left",
+            "after_registration",
+            "after_registration_message",
+            "after_registration_link",
             "is_registered",
             "poster_url",
             "publisher",
@@ -133,6 +149,52 @@ class AnnouncementSerializer(serializers.ModelSerializer):
         return obj.status == "published" and rules.registration_state(obj, self._now()) in (
             rules.REG_NONE, rules.REG_OPEN, rules.REG_CLOSING_SOON
         )
+
+    def _seats_taken(self, obj):
+        counts = self.context.get("registration_counts")
+        if counts is not None:
+            return counts.get(obj.id, 0)
+        return obj.registrations.count()
+
+    def get_seats_taken(self, obj):
+        return self._seats_taken(obj) if obj.registration_enabled else None
+
+    def get_seats_left(self, obj):
+        if not obj.seat_limit:
+            return None
+        if not obj.registration_enabled:
+            return obj.seat_limit  # informational only: no in-app registration to count
+        return max(0, obj.seat_limit - self._seats_taken(obj))
+
+    def get_after_registration(self, obj):
+        """Only managers and students who registered can see this."""
+        from .services import can_manage
+
+        user = self._user()
+        allowed = bool(user) and (can_manage(user, obj) or self.get_is_registered(obj))
+        if not allowed:
+            return None
+        try:
+            image = obj.after_registration_image
+            image_url = (
+                f"/announcements/{obj.id}/after-registration-image/"
+                f"?v={int(image.updated_at.timestamp())}"
+            )
+        except Exception:  # noqa: BLE001 - RelatedObjectDoesNotExist
+            image_url = None
+        if not (obj.after_registration_message or obj.after_registration_link or image_url):
+            return None
+        return {
+            "message": obj.after_registration_message,
+            "link": obj.after_registration_link,
+            "image_url": image_url,
+        }
+
+    def validate_after_registration_link(self, value):
+        value = (value or "").strip()
+        if value and not rules.is_safe_external_url(value):
+            raise serializers.ValidationError("Use a full http:// or https:// link.")
+        return value
 
     def validate_registration_fields(self, value):
         fields, error = rules.clean_form_fields(value or [])

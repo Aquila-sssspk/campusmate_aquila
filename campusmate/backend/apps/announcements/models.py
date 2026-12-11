@@ -70,6 +70,11 @@ class Announcement(TimeStampedModel):
     # {"key": "phone", "label": "Phone number", "type": "tel", "required": true, "options": []}
     registration_enabled = models.BooleanField(default=False)
     registration_fields = models.JSONField(default=list, blank=True)
+    # Optional seat limit, enforced when students register in the app.
+    seat_limit = models.PositiveIntegerField(null=True, blank=True)
+    # Shown only to students AFTER they register (e.g. LINE group link / QR code).
+    after_registration_message = models.TextField(blank=True)
+    after_registration_link = models.URLField(max_length=500, blank=True)
 
     publisher_name = models.CharField(
         max_length=120, blank=True, help_text="Office shown as the publisher."
@@ -177,3 +182,14 @@ class RegistrationResponse(models.Model):
             models.UniqueConstraint(fields=["user", "announcement"], name="unique_registration_per_user")
         ]
         ordering = ["created_at"]
+
+
+class AfterRegistrationImage(models.Model):
+    """Image shown only to registered students (e.g. a LINE group QR code)."""
+
+    announcement = models.OneToOneField(
+        Announcement, on_delete=models.CASCADE, related_name="after_registration_image", primary_key=True
+    )
+    data = models.BinaryField()
+    content_type = models.CharField(max_length=40)
+    updated_at = models.DateTimeField(auto_now=True)

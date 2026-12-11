@@ -56,17 +56,16 @@ class UnreadCountView(APIView):
 
 class OutboxView(generics.ListAPIView):
     """
-    Local development email outbox. Students and staff see emails addressed to them;
-    admins see all. Rows with transport="dev-outbox" were NOT delivered.
+    Email log for admins only (not shown in the app UI). Rows with
+    transport="dev-outbox" were NOT delivered. Also visible in Django admin.
     """
 
     serializer_class = EmailOutboxSerializer
 
     def get_queryset(self):
-        user = self.request.user
-        if user.is_admin_role:
-            return EmailOutbox.objects.all()
-        return EmailOutbox.objects.filter(to__iexact=user.email)
+        if not self.request.user.is_admin_role:
+            return EmailOutbox.objects.none()
+        return EmailOutbox.objects.all()
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)

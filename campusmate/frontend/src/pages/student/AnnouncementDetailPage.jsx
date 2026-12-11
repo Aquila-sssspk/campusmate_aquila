@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { announcementsApi } from "../../api/announcements";
 import { getErrorMessage } from "../../api/client";
+import AfterRegistration from "../../components/announcements/AfterRegistration";
 import PosterImage from "../../components/announcements/PosterImage";
+import SeatsBadge from "../../components/announcements/SeatsBadge";
 import RegistrationBadge, { DeadlineLine, DemoBadge } from "../../components/announcements/RegistrationBadge";
 import RegistrationForm from "../../components/announcements/RegistrationForm";
 import ErrorState from "../../components/ui/ErrorState";
@@ -94,6 +96,7 @@ export default function AnnouncementDetailPage() {
         <div className="card-badges">
           <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
           <RegistrationBadge state={state} />
+          <SeatsBadge item={item} />
           {publisher && <StatusBadge status={item.status} label={item.status_display} />}
           <DemoBadge show={item.is_demo} />
         </div>
@@ -154,7 +157,7 @@ export default function AnnouncementDetailPage() {
               {regBlocked ? (state === "cancelled" ? "Cancelled" : "Registration closed") : `${label} ↗`}
             </button>
           )}
-          {item.registration_enabled && user.role === "student" && !item.is_registered && !regBlocked && (
+          {item.registration_enabled && user.role === "student" && !item.is_registered && !regBlocked && item.seats_left !== 0 && (
             <a href="#reg-title" className="btn btn-primary">
               {item.action_label || "Register"} ↓
             </a>
@@ -182,10 +185,12 @@ export default function AnnouncementDetailPage() {
         {item.registration_enabled && user.role === "student" && <RegistrationForm announcement={item} onChange={reload} />}
         {item.registration_enabled && item.can_manage && (
           <p className="callout" role="note">
-            This post collects registrations in the app ({item.registration_fields.length} fields).{" "}
+            This post collects registrations in the app ({item.registration_fields.length} fields
+            {item.seat_limit ? `, ${item.seats_taken} of ${item.seat_limit} seats taken` : ""}).{" "}
             <Link to={`/staff/announcements/${item.id}/responses`}>View responses →</Link>
           </p>
         )}
+        {item.can_manage && <AfterRegistration info={item.after_registration} preview />}
         {user.role === "student" && item.is_saved && deadlineFuture && (
           <p className="muted small-note">
             {state === "closing_soon"

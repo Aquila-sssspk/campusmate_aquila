@@ -31,6 +31,10 @@ const EMPTY_FORM = {
   publisher_name: "",
   registration_enabled: false,
   registration_fields: [],
+  seat_limit_enabled: false,
+  seat_limit: "",
+  after_registration_message: "",
+  after_registration_link: "",
 };
 
 const POSTER_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -50,6 +54,10 @@ function validate(form) {
     errors.action_url = "Use a full link starting with https:// or http://";
   if (form.action_label && !form.action_url && !form.registration_enabled)
     errors.action_url = "Add a link, or turn on the in-app registration form below.";
+  if (form.seat_limit_enabled && !(Number(form.seat_limit) >= 1 && Number.isInteger(Number(form.seat_limit))))
+    errors.seat_limit = "Enter the number of seats (a whole number, 1 or more).";
+  if (form.after_registration_link && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(form.after_registration_link.trim()))
+    errors.after_registration_link = "Use a full link starting with https:// or http://";
   if (form.registration_enabled && !form.registration_fields.length)
     errors.registration_fields = "Add at least one field to the registration form.";
   if (form.registration_fields.some((f) => !f.label.trim()))
@@ -82,6 +90,10 @@ export default function AnnouncementFormPage() {
   const [posterPreview, setPosterPreview] = useState(null);
   const [removePoster, setRemovePoster] = useState(false);
   const [posterError, setPosterError] = useState("");
+  const [qrFile, setQrFile] = useState(null);
+  const [qrPreview, setQrPreview] = useState(null);
+  const [removeQr, setRemoveQr] = useState(false);
+  const [qrError, setQrError] = useState("");
 
   useEffect(() => {
     if (!isEdit) return undefined;
@@ -107,6 +119,10 @@ export default function AnnouncementFormPage() {
           publisher_name: item.publisher_name,
           registration_enabled: item.registration_enabled,
           registration_fields: item.registration_fields,
+          seat_limit_enabled: Boolean(item.seat_limit),
+          seat_limit: item.seat_limit ? String(item.seat_limit) : "",
+          after_registration_message: item.after_registration?.message || "",
+          after_registration_link: item.after_registration?.link || "",
         });
       })
       .catch((err) => active && setLoadError(err))
@@ -122,6 +138,21 @@ export default function AnnouncementFormPage() {
       ...f,
       [key]: f[key].includes(value) ? f[key].filter((v) => v !== value) : [...f[key], value],
     }));
+
+  const chooseQr = (e) => {
+    const file = e.target.files?.[0];
+    setQrError("");
+    if (!file) return;
+    if (!POSTER_TYPES.includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setQrError("Use a JPG, PNG, WebP or GIF image up to 2 MB.");
+      e.target.value = "";
+      return;
+    }
+    if (qrPreview) URL.revokeObjectURL(qrPreview);
+    setQrFile(file);
+    setQrPreview(URL.createObjectURL(file));
+    setRemoveQr(false);
+  };
 
   const choosePoster = (e) => {
     const file = e.target.files?.[0];
@@ -145,6 +176,10 @@ export default function AnnouncementFormPage() {
 
   const payload = () => ({
     ...form,
+    seat_limit_enabled: undefined,
+    seat_limit: form.seat_limit_enabled ? Number(form.seat_limit) : null,
+    after_registration_message: form.after_registration_message.trim(),
+    after_registration_link: form.after_registration_link.trim(),
     title: form.title.trim(),
     description: form.description.trim(),
     location: form.location.trim(),
@@ -173,6 +208,8 @@ export default function AnnouncementFormPage() {
       const saved = isEdit ? await announcementsApi.update(id, payload()) : await announcementsApi.create(payload());
       if (posterFile) await announcementsApi.uploadPoster(saved.id, posterFile);
       else if (removePoster) await announcementsApi.removePoster(saved.id);
+      if (qrFile) await announcementsApi.uploadAfterImage(saved.id, qrFile);
+      else if (removeQr) await announcementsApi.removeAfterImage(saved.id);
       if (mode === "publish") {
         await announcementsApi.publish(saved.id);
         showToast("Published. Matching students were notified.", "success");
@@ -318,6 +355,25 @@ export default function AnnouncementFormPage() {
               {fieldError("registration_deadline")}
             </div>
           </div>
+          <label className="switch-row">
+            <input type="checkbox" checked={form.seat_limit_enabled}
+              onChange={(e) => set("seat_limit_enabled", e.target.checked)} />
+            Limit available seats
+          </label>
+          {form.seat_limit_enabled && (
+            <>
+              <label htmlFor="seat_limit">Number of seats</label>
+              <input id="seat_limit" type="number" min={1} step={1} inputMode="numeric" value={form.seat_limit}
+                onChange={(e) => set("seat_limit", e.target.value)} aria-invalid={Boolean(errors.seat_limit)}
+                aria-describedby="seat-help" className="seat-input" />
+              {fieldError("seat_limit")}
+              <p id="seat-help" className="muted small-note">
+                {form.registration_enabled
+                  ? "Registration closes automatically when all seats are taken."
+                  : "Turn on the in-app registration form below to count seats automatically. Otherwise the number is shown to students for information."}
+              </p>
+            </>
+          )}
           <label htmlFor="location">Location</label>
           <input id="location" maxLength={200} value={form.location} onChange={(e) => set("location", e.target.value)} />
           <div className="form-row">
@@ -376,6 +432,41 @@ export default function AnnouncementFormPage() {
               </p>
               <FormBuilder fields={form.registration_fields} onChange={(v) => set("registration_fields", v)}
                 error={errors.registration_fields} />
+
+              <div className="after-reg-editor">
+                <p className="picker-title">After registration (optional)</p>
+                <p className="muted small-note">
+                  Shown only to students after they register, e.g. a LINE group link or QR code.
+                </p>
+                <label htmlFor="after_registration_message">Message</label>
+                <textarea id="after_registration_message" rows={2} maxLength={2000}
+                  placeholder="e.g. Thanks for registering! Join our LINE group for updates."
+                  value={form.after_registration_message} onChange={(e) => set("after_registration_message", e.target.value)} />
+                <label htmlFor="after_registration_link">Link (e.g. LINE group invite)</label>
+                <input id="after_registration_link" type="url" maxLength={500} placeholder="https://line.me/…"
+                  value={form.after_registration_link} onChange={(e) => set("after_registration_link", e.target.value)}
+                  aria-invalid={Boolean(errors.after_registration_link)} />
+                {fieldError("after_registration_link")}
+                {(qrPreview || (original?.after_registration?.image_url && !removeQr)) && (
+                  <div className="poster-edit">
+                    {qrPreview ? (
+                      <img src={qrPreview} alt="New image preview" className="qr-image" />
+                    ) : (
+                      <PosterImage path={original.after_registration.image_url} alt="Current image" className="qr-image" />
+                    )}
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => {
+                      setQrFile(null);
+                      setQrPreview(null);
+                      setRemoveQr(Boolean(original?.after_registration?.image_url));
+                    }}>
+                      Remove image
+                    </button>
+                  </div>
+                )}
+                <label htmlFor="after_image">Image (e.g. LINE group QR code)</label>
+                <input id="after_image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseQr} />
+                {qrError && <p className="field-error" role="alert">{qrError}</p>}
+              </div>
             </>
           )}
         </fieldset>

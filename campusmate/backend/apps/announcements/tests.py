@@ -358,3 +358,70 @@ class DeletePosterAndRegistrationTests(APITestCase):
         self.assertEqual(_csv_safe("=HYPERLINK(1)"), "'=HYPERLINK(1)")
         self.assertEqual(_csv_safe("+66 81"), "+66 81")
         self.assertEqual(_csv_safe("-cmd"), "'-cmd")
+
+
+class SeatsAndAfterRegistrationTests(APITestCase):
+    def setUp(self):
+        from apps.announcements.rules import clean_form_fields
+        self.fields, _ = clean_form_fields([{"label": "Full name", "type": "text", "required": True}])
+        self.staff = User.objects.create_user(email="a@x.test", password="x", role=User.Role.STAFF)
+        self.s1 = User.objects.create_user(email="s1@x.test", password="x")
+        self.s2 = User.objects.create_user(email="s2@x.test", password="x")
+        self.s3 = User.objects.create_user(email="s3@x.test", password="x")
+        self.a = make(self.staff, status="published", registration_enabled=True, registration_fields=self.fields,
+                      seat_limit=2, after_registration_message="Join our LINE group",
+                      after_registration_link="https://line.me/ti/g/demo")
+
+    def reg(self, user):
+        self.client.force_authenticate(user)
+        return self.client.post(f"{LIST_URL}{self.a.id}/register/", {"answers": {"full_name": "X"}}, format="json")
+
+    def test_seat_limit_enforced_and_reported(self):
+        self.assertEqual(self.reg(self.s1).status_code, 201)
+        self.assertEqual(self.reg(self.s2).status_code, 201)
+        r = self.reg(self.s3)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("full", str(r.data).lower())
+        # an already-registered student can still edit answers when full
+        self.assertEqual(self.reg(self.s1).status_code, 200)
+        self.client.force_authenticate(self.s3)
+        d = self.client.get(f"{LIST_URL}{self.a.id}/").data
+        self.assertEqual((d["seat_limit"], d["seats_taken"], d["seats_left"]), (2, 2, 0))
+        # withdrawing frees a seat
+        self.client.force_authenticate(self.s2)
+        self.client.delete(f"{LIST_URL}{self.a.id}/register/")
+        self.assertEqual(self.reg(self.s3).status_code, 201)
+
+    def test_after_registration_info_hidden_until_registered(self):
+        self.client.force_authenticate(self.s1)
+        d = self.client.get(f"{LIST_URL}{self.a.id}/").data
+        self.assertIsNone(d["after_registration"])
+        self.assertNotIn("after_registration_link", d)
+        listing = self.client.get(LIST_URL).data["results"][0]
+        self.assertIsNone(listing["after_registration"])
+        r = self.reg(self.s1)
+        self.assertEqual(r.data["announcement"]["after_registration"]["link"], "https://line.me/ti/g/demo")
+        self.client.force_authenticate(self.staff)
+        self.assertIsNotNone(self.client.get(f"{LIST_URL}{self.a.id}/").data["after_registration"])
+
+    def test_after_registration_image_access(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_authenticate(self.staff)
+        r = self.client.post(f"{LIST_URL}{self.a.id}/after-registration-image/",
+                             {"file": SimpleUploadedFile("qr.png", PNG_1PX)}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        url = f"{LIST_URL}{self.a.id}/after-registration-image/"
+        self.client.force_authenticate(self.s1)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.reg(self.s1)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_unsafe_after_registration_link_rejected(self):
+        self.client.force_authenticate(self.staff)
+        r = self.client.patch(f"{LIST_URL}{self.a.id}/", {"after_registration_link": "javascript:alert(1)"},
+                              format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_outbox_api_admin_only(self):
+        self.client.force_authenticate(self.s1)
+        self.assertEqual(self.client.get("/api/outbox/").data["count"], 0)
