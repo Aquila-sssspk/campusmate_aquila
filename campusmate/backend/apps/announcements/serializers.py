@@ -12,6 +12,7 @@ EXCERPT_LENGTH = 160
 class AnnouncementSerializer(serializers.ModelSerializer):
     category_display = serializers.CharField(source="get_category_display", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    relevance_display = serializers.CharField(source="get_relevance_display", read_only=True)
     publisher = serializers.CharField(read_only=True)
     created_by_name = serializers.CharField(
         source="created_by.display_name", read_only=True, default=None
@@ -48,6 +49,8 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "category_display",
             "status",
             "status_display",
+            "relevance",
+            "relevance_display",
             "audience_all",
             "audience_faculties",
             "audience_departments",

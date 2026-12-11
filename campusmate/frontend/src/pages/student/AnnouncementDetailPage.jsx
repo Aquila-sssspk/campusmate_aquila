@@ -5,6 +5,7 @@ import { announcementsApi } from "../../api/announcements";
 import { getErrorMessage } from "../../api/client";
 import AfterRegistration from "../../components/announcements/AfterRegistration";
 import PosterImage from "../../components/announcements/PosterImage";
+import RelevanceBadge from "../../components/announcements/RelevanceBadge";
 import SeatsBadge from "../../components/announcements/SeatsBadge";
 import RegistrationBadge, { DeadlineLine, DemoBadge } from "../../components/announcements/RegistrationBadge";
 import RegistrationForm from "../../components/announcements/RegistrationForm";
@@ -94,6 +95,7 @@ export default function AnnouncementDetailPage() {
 
       <article className="panel detail-article">
         <div className="card-badges">
+          <RelevanceBadge item={item} />
           <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
           <RegistrationBadge state={state} />
           <SeatsBadge item={item} />

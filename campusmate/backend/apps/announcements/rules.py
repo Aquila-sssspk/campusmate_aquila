@@ -84,11 +84,16 @@ def audience_summary(announcement) -> str:
     return " · ".join(parts) if parts else "All students"
 
 
+RELEVANCE_RANK = {"urgent": 0, "important": 1, "necessary": 2, "optional": 3}
+
+
 def for_you_sort_key(announcement, followed_categories):
-    """Followed categories first, then newest. Nothing relevant is hidden."""
+    """Relevance level first (Urgent on top), then followed categories, then newest.
+    Nothing relevant is hidden."""
+    rank = RELEVANCE_RANK.get(getattr(announcement, "relevance", "necessary"), 2)
     followed = 0 if announcement.category in (followed_categories or []) else 1
     published = announcement.published_at.timestamp() if announcement.published_at else 0
-    return (followed, -published)
+    return (rank, followed, -published)
 
 
 # ---------------------------------------------------------------------------

@@ -52,6 +52,16 @@ class Announcement(TimeStampedModel):
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True
     )
+
+    class Relevance(models.TextChoices):
+        URGENT = "urgent", "Urgent"
+        IMPORTANT = "important", "Important"
+        NECESSARY = "necessary", "Necessary"
+        OPTIONAL = "optional", "Optional (FYI)"
+
+    relevance = models.CharField(
+        max_length=20, choices=Relevance.choices, default=Relevance.NECESSARY, db_index=True
+    )
     # Audience. audience_all=True targets every student. Otherwise each non-empty
     # list restricts (OR within a list, AND across lists); empty lists don't restrict.
     audience_all = models.BooleanField(default=True)

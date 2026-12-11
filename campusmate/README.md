@@ -34,6 +34,7 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | Custom in-app registration form per announcement (presets: name, student ID, phone, major, year + custom fields), profile pre-fill, edit/withdraw, staff response table and CSV download | ✅ |
 | Optional seat limit (enforced on the server with a row lock; "N of M seats left" / "Full") | ✅ |
 | After-registration info shown only to registered students: message, link (e.g. LINE group) and image (e.g. LINE QR) | ✅ |
+| Relevance level per post: Urgent, Important, Necessary (default), Optional (FYI); badges and "For you" ordering | ✅ |
 | Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
 | Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 

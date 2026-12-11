@@ -104,7 +104,7 @@ export default function FeedPage() {
 
       {tab === "for_you" && (
         <p className="muted small-note">
-          Showing announcements targeted at your profile. Categories you follow appear first.
+          Showing announcements targeted at your profile. Urgent and Important posts come first, then categories you follow.
         </p>
       )}
 

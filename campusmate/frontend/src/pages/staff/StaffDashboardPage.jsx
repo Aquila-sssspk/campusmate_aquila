@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { announcementsApi } from "../../api/announcements";
 import { getErrorMessage } from "../../api/client";
 import RegistrationBadge from "../../components/announcements/RegistrationBadge";
+import RelevanceBadge from "../../components/announcements/RelevanceBadge";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import EmptyState from "../../components/ui/EmptyState";
 import ErrorState from "../../components/ui/ErrorState";
@@ -106,6 +107,7 @@ export default function StaffDashboardPage() {
             <div className="manage-main">
               <div className="card-badges">
                 <StatusBadge status={item.status} label={item.status_display} />
+                <RelevanceBadge item={item} />
                 <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
                 <RegistrationBadge state={item.registration_state} />
               </div>

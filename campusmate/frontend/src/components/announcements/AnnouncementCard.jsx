@@ -2,15 +2,17 @@ import { Link } from "react-router-dom";
 
 import { formatDate } from "../../utils/format";
 import PosterImage from "./PosterImage";
+import RelevanceBadge from "./RelevanceBadge";
 import SeatsBadge from "./SeatsBadge";
 import RegistrationBadge, { DeadlineLine, DemoBadge } from "./RegistrationBadge";
 
 export default function AnnouncementCard({ item, showEligibility = false }) {
   const cancelled = item.status === "cancelled";
   return (
-    <article className={`announcement-card kbu-card${cancelled ? " is-cancelled" : ""}`}>
+    <article className={`announcement-card kbu-card card-rel-${item.relevance}${cancelled ? " is-cancelled" : ""}`}>
       {item.poster_url && <PosterImage path={item.poster_url} alt="" className="card-poster" />}
       <div className="card-badges">
+        <RelevanceBadge item={item} />
         <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
         <RegistrationBadge state={item.registration_state} />
         <SeatsBadge item={item} />

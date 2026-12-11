@@ -142,6 +142,12 @@ class AnnouncementPermissionTests(APITestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data["status"], "draft")
 
+    def test_invalid_relevance_rejected(self):
+        self.client.force_authenticate(self.staff)
+        r = self.client.post(LIST_URL, {"title": "Hello world", "description": "x", "category": "trips",
+                                        "audience_all": True, "relevance": "mega"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
     def test_audience_is_required(self):
         self.client.force_authenticate(self.staff)
         r = self.client.post(LIST_URL, {"title": "Hello world", "description": "x",
@@ -225,6 +231,12 @@ class FeedAndPublishTests(APITestCase):
         r = self.client.get(LIST_URL, {"tab": "for_you"})
         ids = [i["id"] for i in r.data["results"]]
         self.assertEqual(ids, [trip.id, academic.id])  # followed first, academic still shown
+        # an urgent post outranks followed categories
+        academic.relevance = "urgent"
+        academic.save()
+        r = self.client.get(LIST_URL, {"tab": "for_you"})
+        self.assertEqual([i["id"] for i in r.data["results"]], [academic.id, trip.id])
+        self.assertEqual(r.data["results"][0]["relevance_display"], "Urgent")
         r = self.client.get(LIST_URL, {"tab": "all"})
         by_id = {i["id"]: i for i in r.data["results"]}
         self.assertIn(biz_only.id, by_id)

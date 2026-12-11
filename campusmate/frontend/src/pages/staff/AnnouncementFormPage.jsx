@@ -9,7 +9,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ErrorState from "../../components/ui/ErrorState";
 import PageHeading from "../../components/ui/PageHeading";
 import Spinner from "../../components/ui/Spinner";
-import { CATEGORIES, YEARS } from "../../constants/options";
+import { CATEGORIES, RELEVANCE_LEVELS, YEARS } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useMeta } from "../../hooks/useMeta";
@@ -19,6 +19,7 @@ const EMPTY_FORM = {
   title: "",
   description: "",
   category: "general",
+  relevance: "necessary",
   audience_all: true,
   audience_faculties: [],
   audience_departments: [],
@@ -107,6 +108,7 @@ export default function AnnouncementFormPage() {
           title: item.title,
           description: item.description,
           category: item.category,
+          relevance: item.relevance,
           audience_all: item.audience_all,
           audience_faculties: item.audience_faculties,
           audience_departments: item.audience_departments,
@@ -294,6 +296,23 @@ export default function AnnouncementFormPage() {
         <select id="category" value={form.category} onChange={(e) => set("category", e.target.value)}>
           {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
+
+        <fieldset>
+          <legend>Relevance level *</legend>
+          <p className="muted small-note">Urgent and Important posts are shown first in students' “For you” feed.</p>
+          <div className="relevance-picker">
+            {RELEVANCE_LEVELS.map((r) => (
+              <label key={r.value} className={`relevance-option rel-${r.value}${form.relevance === r.value ? " on" : ""}`}>
+                <input type="radio" name="relevance" value={r.value} checked={form.relevance === r.value}
+                  onChange={() => set("relevance", r.value)} />
+                <span>
+                  <strong>{r.label}</strong>
+                  <small>{r.hint}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <fieldset aria-describedby={errors.audience ? "audience-error" : undefined}>
           <legend>Intended audience *</legend>
