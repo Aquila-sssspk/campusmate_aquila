@@ -88,12 +88,13 @@ RELEVANCE_RANK = {"urgent": 0, "important": 1, "necessary": 2, "optional": 3}
 
 
 def for_you_sort_key(announcement, followed_categories):
-    """Relevance level first (Urgent on top), then followed categories, then newest.
+    """Pinned first, then relevance level (Urgent on top), then followed categories, then newest.
     Nothing relevant is hidden."""
     rank = RELEVANCE_RANK.get(getattr(announcement, "relevance", "necessary"), 2)
     followed = 0 if announcement.category in (followed_categories or []) else 1
     published = announcement.published_at.timestamp() if announcement.published_at else 0
-    return (rank, followed, -published)
+    pinned = 0 if getattr(announcement, "pinned", False) else 1
+    return (pinned, rank, followed, -published)
 
 
 # ---------------------------------------------------------------------------

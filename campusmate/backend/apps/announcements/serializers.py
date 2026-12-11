@@ -28,6 +28,8 @@ class AnnouncementSerializer(serializers.ModelSerializer):
     is_registered = serializers.SerializerMethodField()
     registration_open = serializers.SerializerMethodField()
     seats_taken = serializers.SerializerMethodField()
+    is_expired = serializers.SerializerMethodField()
+    open_reports = serializers.SerializerMethodField()
     seats_left = serializers.SerializerMethodField()
     after_registration = serializers.SerializerMethodField()
     after_registration_message = serializers.CharField(
@@ -67,6 +69,12 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "registration_fields",
             "registration_open",
             "seat_limit",
+            "pinned",
+            "expires_at",
+            "is_expired",
+            "removed_at",
+            "removal_reason",
+            "open_reports",
             "seats_taken",
             "seats_left",
             "after_registration",
@@ -92,6 +100,8 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "is_demo",
             "published_at",
             "cancelled_at",
+            "removed_at",
+            "removal_reason",
             "created_at",
             "updated_at",
         )
@@ -152,6 +162,15 @@ class AnnouncementSerializer(serializers.ModelSerializer):
         return obj.status == "published" and rules.registration_state(obj, self._now()) in (
             rules.REG_NONE, rules.REG_OPEN, rules.REG_CLOSING_SOON
         )
+
+    def get_is_expired(self, obj) -> bool:
+        return bool(obj.expires_at and obj.expires_at <= self._now())
+
+    def get_open_reports(self, obj):
+        user = self._user()
+        if not getattr(user, "is_admin_role", False):
+            return None
+        return obj.reports.filter(resolved_at__isnull=True).count()
 
     def _seats_taken(self, obj):
         counts = self.context.get("registration_counts")

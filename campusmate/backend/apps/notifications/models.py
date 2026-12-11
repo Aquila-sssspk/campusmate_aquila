@@ -7,6 +7,7 @@ class Notification(models.Model):
         NEW_ANNOUNCEMENT = "new", "New announcement"
         UPDATED = "updated", "Announcement updated"
         CANCELLED = "cancelled", "Announcement cancelled"
+        NOTICE = "notice", "Private notice"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"

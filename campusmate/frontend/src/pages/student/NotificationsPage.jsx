@@ -9,7 +9,7 @@ import { useUnread } from "../../context/UnreadContext";
 import { useAsync } from "../../hooks/useAsync";
 import { formatDateTime, relativeTime } from "../../utils/format";
 
-const ICONS = { new: "🆕", updated: "✏️", cancelled: "⛔" };
+const ICONS = { new: "🆕", updated: "✏️", cancelled: "⛔", notice: "✉️" };
 
 export default function NotificationsPage() {
   const { refresh } = useUnread();
@@ -61,6 +61,10 @@ export default function NotificationsPage() {
             <div className="notification-body">
               {n.announcement ? (
                 <Link to={`/announcements/${n.announcement}`} onClick={() => markRead(n)}>
+                  <strong>{n.title}</strong>
+                </Link>
+              ) : n.type === "notice" ? (
+                <Link to="/notices" onClick={() => markRead(n)}>
                   <strong>{n.title}</strong>
                 </Link>
               ) : (

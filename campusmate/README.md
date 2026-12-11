@@ -35,6 +35,9 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | Optional seat limit (enforced on the server with a row lock; "N of M seats left" / "Full") | ✅ |
 | After-registration info shown only to registered students: message, link (e.g. LINE group) and image (e.g. LINE QR) | ✅ |
 | Relevance level per post: Urgent, Important, Necessary (default), Optional (FYI); badges and "For you" ordering | ✅ |
+| Private notices: staff find one student by exact student ID and send a personal notice (optional due date, "action required"); the student gets a notification, sees it under **Private notices** and can mark it done; staff see Read / Done status | ✅ |
+| FAQ assistant: everyone can ask a question in their own words; keyword matching (no AI service) ranks answers; staff add/edit their own entries, admins all; sample entries are marked demo | ✅ |
+| Pin to top, auto-expiry, student reports and admin removal/restore (API only; no screens yet) | 🟡 |
 | Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
 | Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 
@@ -220,6 +223,10 @@ Also worth showing: the seeded "Merit scholarship" (Closing soon, saved without 
 because it was saved inside the last 24 h), "Inter-faculty futsal" (Registration closed,
 Register disabled), and "Weekend volunteering trip" (Cancelled).
 
+Extra: as staff open **Private notices**, look up `DEMO-6501`, send a notice; as the student
+open the notification, then **Mark as done**; staff now see "Done". Try **FAQ assistant** with
+"I lost my student card".
+
 ## API overview
 
 All endpoints except login/register/refresh/meta need `Authorization: Bearer <access>`.
@@ -240,6 +247,9 @@ All endpoints except login/register/refresh/meta need `Authorization: Bearer <ac
 | GET | `/api/saved/` | Student | Saved list |
 | GET | `/api/notifications/`, POST `/api/notifications/{id}/read/`, `/read-all/` | Signed in | Own inbox only |
 | GET | `/api/outbox/` | Admin | Email log (not shown in the UI) |
+| GET | `/api/students/lookup/?student_id=` | Staff / Admin | Exact match only, no browsing of students |
+| GET/POST/DELETE | `/api/notices/`, POST `/api/notices/{id}/read\|complete/` | Student (own) / Staff (sent) / Admin | Private notices |
+| GET/POST/PATCH/DELETE | `/api/faqs/?q=` | Read: signed in; write: Staff (own) / Admin | FAQ search |
 
 ## Assumptions and design decisions
 

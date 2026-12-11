@@ -10,12 +10,16 @@ const STUDENT_LINKS = [
   { to: "/feed", icon: "▤", label: "Feed" },
   { to: "/saved", icon: "★", label: "Saved" },
   { to: "/notifications", icon: "🔔", label: "Notifications", unread: true },
+  { to: "/notices", icon: "✉", label: "Private notices" },
+  { to: "/faq", icon: "?", label: "FAQ assistant" },
   { to: "/profile", icon: "♙", label: "Profile" },
 ];
 
 const STAFF_LINKS = [
   { to: "/staff", icon: "⌂", label: "Dashboard", end: true },
   { to: "/staff/announcements/new", icon: "＋", label: "Create announcement" },
+  { to: "/staff/notices", icon: "✉", label: "Private notices" },
+  { to: "/faq", icon: "?", label: "FAQ" },
   { to: "/profile", icon: "♙", label: "Profile" },
 ];
 

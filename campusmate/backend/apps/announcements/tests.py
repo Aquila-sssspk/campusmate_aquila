@@ -437,3 +437,45 @@ class SeatsAndAfterRegistrationTests(APITestCase):
     def test_outbox_api_admin_only(self):
         self.client.force_authenticate(self.s1)
         self.assertEqual(self.client.get("/api/outbox/").data["count"], 0)
+
+
+class PinExpiryModerationTests(APITestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(email="s@x.test", password="x")
+        self.staff = User.objects.create_user(email="a@x.test", password="x", role=User.Role.STAFF)
+        self.admin = User.objects.create_user(email="ad@x.test", password="x", role=User.Role.ADMIN)
+        now = timezone.now()
+        self.old_pinned = make(self.staff, status="published", title="Old pinned", pinned=True,
+                               published_at=now - timedelta(days=5))
+        self.new = make(self.staff, status="published", title="Newest", published_at=now - timedelta(minutes=1),
+                        relevance="urgent")
+        self.expired = make(self.staff, status="published", title="Expired one",
+                            expires_at=now - timedelta(minutes=1))
+
+    def titles(self, **params):
+        self.client.force_authenticate(self.student)
+        return [i["title"] for i in self.client.get(LIST_URL, params).data["results"]]
+
+    def test_pinned_first_and_expired_hidden(self):
+        self.assertEqual(self.titles(tab="all"), ["Old pinned", "Newest"])
+        self.assertEqual(self.titles(tab="for_you"), ["Old pinned", "Newest"])
+        self.assertEqual(self.client.get(f"{LIST_URL}{self.expired.id}/").status_code, 404)
+
+    def test_report_and_admin_remove_restore(self):
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.post(f"{LIST_URL}{self.new.id}/report/", {"reason": "x"}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(f"{LIST_URL}{self.new.id}/report/", {"reason": "Wrong date"}, format="json").status_code, 201)
+        # staff (non-admin) cannot moderate
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.post(f"{LIST_URL}{self.new.id}/remove/", {"reason": "spam spam"}, format="json").status_code, 403)
+        self.assertEqual(self.client.get(f"{LIST_URL}moderation/").status_code, 403)
+        self.client.force_authenticate(self.admin)
+        q = self.client.get(f"{LIST_URL}moderation/").data
+        self.assertEqual(q["reported"][0]["reports"][0]["reason"], "Wrong date")
+        r = self.client.post(f"{LIST_URL}{self.new.id}/remove/", {"reason": "Incorrect information"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.titles(tab="all"), ["Old pinned"])
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(len(self.client.get(f"{LIST_URL}moderation/").data["reported"]), 0)
+        self.client.post(f"{LIST_URL}{self.new.id}/restore/")
+        self.assertIn("Newest", self.titles(tab="all"))

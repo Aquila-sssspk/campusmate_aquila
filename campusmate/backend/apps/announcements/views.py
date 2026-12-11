@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import ListAPIView
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -22,6 +22,7 @@ from .models import (
     AnnouncementPoster,
     AnnouncementView,
     RegistrationResponse,
+    Report,
     SavedAnnouncement,
 )
 from .serializers import AnnouncementSerializer, ManagedAnnouncementSerializer
@@ -130,7 +131,7 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
             )
         else:
             queryset = queryset.student_visible()
-        items = list(queryset)
+        items = list(queryset.order_by("-pinned", "-published_at", "-created_at"))
         if request.query_params.get("tab") == "for_you" and user.is_student:
             items = [a for a in items if rules.matches_audience(a, user)]
             items.sort(key=lambda a: rules.for_you_sort_key(a, user.followed_categories))
@@ -345,6 +346,96 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
             ],
         })
 
+    @action(detail=True, methods=["post"], permission_classes=[IsStudentRole], parser_classes=[JSONParser])
+    def report(self, request, pk=None):
+        """A student flags a post for admin review (one report per student per post)."""
+        instance = self.get_object()
+        reason = str(request.data.get("reason", "")).strip()
+        if len(reason) < 5:
+            raise ValidationError({"reason": "Tell us briefly what is wrong (at least 5 characters)."})
+        report, created = Report.objects.get_or_create(
+            user=request.user, announcement=instance, defaults={"reason": reason[:500]}
+        )
+        if not created and report.resolved_at is None:
+            report.reason = reason[:500]
+            report.save(update_fields=["reason"])
+        return Response({"reported": True}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def _ensure_admin(self, request):
+        if not request.user.is_admin_role:
+            raise PermissionDenied("Only admins can moderate announcements.")
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaffRole], parser_classes=[JSONParser])
+    def remove(self, request, pk=None):
+        """Admin moderation: hide a post from students, with a reason shown to its author."""
+        self._ensure_admin(request)
+        instance = self.get_object()
+        reason = str(request.data.get("reason", "")).strip()
+        if len(reason) < 5:
+            raise ValidationError({"reason": "Give a reason (at least 5 characters)."})
+        now = timezone.now()
+        with transaction.atomic():
+            instance.removed_at = now
+            instance.removal_reason = reason[:1000]
+            instance.removed_by = request.user
+            instance.save(update_fields=["removed_at", "removal_reason", "removed_by", "updated_at"])
+            Report.objects.filter(announcement=instance, resolved_at__isnull=True).update(
+                resolved_at=now, resolution="removed"
+            )
+            from apps.notifications.reminders import cancel_for_announcement
+
+            cancel_for_announcement(instance)
+            if instance.created_by_id:
+                from apps.notifications.models import Notification
+
+                Notification.objects.create(
+                    user_id=instance.created_by_id, announcement=instance, type="cancelled",
+                    title=f"Removed by an admin: {instance.title}",
+                    body=f"Reason: {instance.removal_reason}",
+                )
+        return Response(self.get_serializer(instance).data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaffRole])
+    def restore(self, request, pk=None):
+        self._ensure_admin(request)
+        instance = self.get_object()
+        instance.removed_at = None
+        instance.removal_reason = ""
+        instance.removed_by = None
+        instance.save(update_fields=["removed_at", "removal_reason", "removed_by", "updated_at"])
+        from apps.notifications.reminders import sync_for_announcement
+
+        sync_for_announcement(instance)
+        return Response(self.get_serializer(instance).data)
+
+    @action(detail=False, methods=["get"], permission_classes=[IsStaffRole])
+    def moderation(self, request):
+        """Admin queue: open reports grouped by post, plus currently removed posts."""
+        self._ensure_admin(request)
+        reports = Report.objects.filter(resolved_at__isnull=True).select_related("announcement", "user")
+        grouped = {}
+        for r in reports:
+            g = grouped.setdefault(r.announcement_id, {"announcement": r.announcement, "reports": []})
+            g["reports"].append({"id": r.id, "reason": r.reason, "by": r.user.email, "created_at": r.created_at})
+        ctx = self.get_serializer_context()
+        removed = Announcement.objects.filter(removed_at__isnull=False).order_by("-removed_at")
+        return Response({
+            "reported": [
+                {"announcement": AnnouncementSerializer(g["announcement"], context=ctx).data, "reports": g["reports"]}
+                for g in grouped.values()
+            ],
+            "removed": AnnouncementSerializer(removed, many=True, context=ctx).data,
+        })
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaffRole], url_path="dismiss-reports")
+    def dismiss_reports(self, request, pk=None):
+        self._ensure_admin(request)
+        instance = self.get_object()
+        n = Report.objects.filter(announcement=instance, resolved_at__isnull=True).update(
+            resolved_at=timezone.now(), resolution="dismissed"
+        )
+        return Response({"dismissed": n})
+
     @action(detail=False, methods=["get"], permission_classes=[IsStaffRole])
     def manage(self, request):
         qs = Announcement.objects.managed_by(request.user).select_related(
@@ -404,7 +495,7 @@ class SavedAnnouncementsView(ListAPIView):
 
     def list(self, request, *args, **kwargs):
         now = timezone.now()
-        items = [a for a in self.get_queryset() if a.status != Announcement.Status.DRAFT]
+        items = [a for a in self.get_queryset() if a.status != Announcement.Status.DRAFT and not a.removed_at]
         far = now.replace(year=9999)
 
         def key(a):

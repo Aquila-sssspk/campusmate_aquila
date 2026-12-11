@@ -259,3 +259,27 @@ button.chip { font: inherit; }
 .relevance-option.on { border-color: #818cf8; background: #eef2ff; }
 .relevance-option.on.rel-urgent { border-color: #f87171; background: #fef2f2; }
 .relevance-option.on.rel-important { border-color: #fb923c; background: #fff7ed; }
+
+/* Private notices + FAQ assistant */
+.inline-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.inline-row input { flex: 1; min-width: 180px; }
+.student-chip { padding: 12px 14px; border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 12px; margin-bottom: 12px; }
+.section-title { font-size: 18px; color: var(--navy); margin: 26px 0 10px; }
+.notice-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.notice-item { background: white; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.notice-item.unread { border-left: 4px solid var(--accent); }
+.panel.notice-item { padding: 14px 16px; }
+.notice-item summary { cursor: pointer; list-style: none; display: grid; gap: 6px; }
+.notice-item summary::-webkit-details-marker { display: none; }
+.notice-head { display: grid; gap: 2px; }
+.notice-body { border-top: 1px solid var(--border); margin-top: 10px; padding: 12px 0 10px; white-space: pre-wrap; }
+.notice-body p { white-space: pre-wrap; margin: 0 0 10px; }
+.faq-search { display: flex; gap: 10px; margin: 4px 0 16px; }
+.faq-search input { flex: 1; font-size: 15px; padding: 12px 14px; }
+.faq-list { display: grid; gap: 10px; }
+.faq-item { background: white; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+.faq-item summary { cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.faq-item[open] summary { margin-bottom: 8px; }
+.faq-tags { display: flex; gap: 6px; }
+.faq-answer { white-space: pre-wrap; margin: 0 0 8px; color: var(--text); }
+.faq-editor { margin-bottom: 14px; }

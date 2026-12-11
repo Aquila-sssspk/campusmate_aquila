@@ -10,15 +10,18 @@ import { UnreadProvider } from "./context/UnreadContext";
 import LoginPage from "./pages/auth/LoginPage";
 import SignupPage from "./pages/auth/SignupPage";
 import NotFoundPage from "./pages/shared/NotFoundPage";
+import FaqPage from "./pages/shared/FaqPage";
 import ProfilePage from "./pages/shared/ProfilePage";
 
 import AnnouncementDetailPage from "./pages/student/AnnouncementDetailPage";
 import FeedPage from "./pages/student/FeedPage";
+import NoticesPage from "./pages/student/NoticesPage";
 import NotificationsPage from "./pages/student/NotificationsPage";
 import SavedPage from "./pages/student/SavedPage";
 
 import AnnouncementFormPage from "./pages/staff/AnnouncementFormPage";
 import ResponsesPage from "./pages/staff/ResponsesPage";
+import SendNoticePage from "./pages/staff/SendNoticePage";
 import StaffDashboardPage from "./pages/staff/StaffDashboardPage";
 
 function HomeRedirect() {
@@ -43,6 +46,7 @@ export default function App() {
           <Route index element={<HomeRedirect />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="faq" element={<FaqPage />} />
           {/* Detail page is shared: students read it, staff use it as preview. */}
           <Route path="announcements/:id" element={<AnnouncementDetailPage />} />
 
@@ -50,6 +54,7 @@ export default function App() {
           <Route element={<RoleRoute role="student" />}>
             <Route path="feed" element={<FeedPage />} />
             <Route path="saved" element={<SavedPage />} />
+            <Route path="notices" element={<NoticesPage />} />
           </Route>
 
           {/* Staff and admin */}
@@ -58,6 +63,7 @@ export default function App() {
             <Route path="announcements/new" element={<AnnouncementFormPage />} />
             <Route path="announcements/:id/edit" element={<AnnouncementFormPage />} />
             <Route path="announcements/:id/responses" element={<ResponsesPage />} />
+            <Route path="notices" element={<SendNoticePage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

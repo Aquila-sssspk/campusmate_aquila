@@ -10,11 +10,13 @@ class AnnouncementQuerySet(models.QuerySet):
     def student_visible(self):
         """What students may browse: published posts, plus cancelled ones so the
         cancellation stays visible. Drafts and archived posts are never shown."""
+        now = timezone.now()
         return self.filter(
             status__in=[Announcement.Status.PUBLISHED, Announcement.Status.CANCELLED],
             published_at__isnull=False,
-            published_at__lte=timezone.now(),
-        )
+            published_at__lte=now,
+            removed_at__isnull=True,
+        ).filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=now))
 
     def visible_to(self, user):
         """Admins see everything; staff see student-visible posts plus their own;
@@ -85,6 +87,16 @@ class Announcement(TimeStampedModel):
     # Shown only to students AFTER they register (e.g. LINE group link / QR code).
     after_registration_message = models.TextField(blank=True)
     after_registration_link = models.URLField(max_length=500, blank=True)
+
+    # Pinned posts stay at the top of student feeds; expired posts are hidden from students.
+    pinned = models.BooleanField(default=False, db_index=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    # Moderation: an admin can remove a post (hidden from students) and restore it.
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removal_reason = models.TextField(blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
 
     publisher_name = models.CharField(
         max_length=120, blank=True, help_text="Office shown as the publisher."
@@ -203,3 +215,20 @@ class AfterRegistrationImage(models.Model):
     data = models.BinaryField()
     content_type = models.CharField(max_length=40)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class Report(models.Model):
+    """A student flags an announcement for admin review."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports")
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="reports")
+    reason = models.CharField(max_length=500)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution = models.CharField(max_length=20, blank=True)  # removed | dismissed
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "announcement"], name="unique_report_per_user")
+        ]
+        ordering = ["-created_at"]

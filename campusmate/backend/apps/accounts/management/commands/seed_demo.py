@@ -41,6 +41,26 @@ USERS = [
 ]
 
 
+SAMPLE_FAQS = [
+    ("How do I register for an activity or trip?",
+     "Open the announcement and tap Register. If the post has an in-app form, fill it in on the same page; "
+     "otherwise the button opens the organiser's link. Save the post to get a reminder 24 hours before "
+     "registration closes. (Sample answer)", "sign up, join, enrol, enroll, register", "general"),
+    ("Why don't I see an announcement my friend can see?",
+     "\"For you\" only shows posts targeted at your faculty, department and year. Check \"All "
+     "announcements\", and make sure your profile is complete. (Sample answer)", "missing, feed, for you, profile", "general"),
+    ("How do I turn email reminders on or off?",
+     "Go to Profile and use the Reminders switch. Turning it off cancels any pending reminder emails. (Sample answer)",
+     "email, reminder, notification, deadline", "general"),
+    ("Where can I find scholarship information?",
+     "Filter the feed by the Scholarships category and follow it in your profile so new scholarships appear first. "
+     "(Sample answer, not official KBU scholarship information.)", "money, funding, tuition, grant", "scholarships"),
+    ("I got a private notice. Who can see it?",
+     "Only you, the office that sent it and app administrators. Mark it as done when you have completed "
+     "the requested action. (Sample answer)", "private, notice, document, office", "general"),
+]
+
+
 def announcements(now):
     d = lambda **kw: now + timedelta(**kw)  # noqa: E731
     return [
@@ -132,6 +152,14 @@ class Command(BaseCommand):
                 user.set_password(password)
                 user.save()
             users[user.email] = user
+
+        from apps.campus.models import FAQ
+
+        if not FAQ.objects.exists():
+            for q, a, k, c in SAMPLE_FAQS:
+                FAQ.objects.create(question=q, answer=a, keywords=k, category=c,
+                                   created_by=users["admin@kbuconnect.test"])
+            self.stdout.write("Added sample FAQ entries.")
 
         if Announcement.objects.filter(is_demo=True).exists():
             self.stdout.write("Demo announcements already exist (use --reset to recreate).")

@@ -8,11 +8,13 @@ const STUDENT = [
   { to: "/feed", icon: "▤", label: "Feed" },
   { to: "/saved", icon: "★", label: "Saved" },
   { to: "/notifications", icon: "🔔", label: "Alerts", unread: true },
-  { to: "/profile", icon: "♙", label: "Profile" },
+  { to: "/notices", icon: "✉", label: "Notices" },
+  { to: "/faq", icon: "?", label: "FAQ" },
 ];
 const STAFF = [
   { to: "/staff", icon: "⌂", label: "Dashboard", end: true },
   { to: "/staff/announcements/new", icon: "＋", label: "Create" },
+  { to: "/staff/notices", icon: "✉", label: "Notices" },
   { to: "/profile", icon: "♙", label: "Profile" },
 ];
 
