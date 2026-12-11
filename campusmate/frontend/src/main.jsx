@@ -1,3 +1,4 @@
+import "@fontsource-variable/dm-sans";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
@@ -8,6 +9,7 @@ import { ToastProvider } from "./context/ToastContext";
 import "./styles/style.css";
 import "./styles/additions.css";
 import "./styles/kbu.css";
+import "./styles/warm.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

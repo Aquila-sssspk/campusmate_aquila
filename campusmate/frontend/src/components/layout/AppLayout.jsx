@@ -22,6 +22,7 @@ export default function AppLayout() {
       <a href="#main" className="skip-link">Skip to content</a>
       <MobileHeader menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((open) => !open)} />
       <Sidebar open={menuOpen} />
+      {menuOpen && <div className="nav-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />}
 
       <main className="main-content" id="main">
         <Topbar />

@@ -1,3 +1,4 @@
+import { Bell, Bookmark, CircleHelp, Flag, LayoutDashboard, LogOut, Mail, Newspaper, SquarePen, UserRound } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import { isPublisher, ROLES } from "../../constants/options";
@@ -5,23 +6,22 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useUnread } from "../../context/UnreadContext";
 import { initials } from "../../utils/format";
-import BellIcon from "../ui/BellIcon";
 
 const STUDENT_LINKS = [
-  { to: "/feed", icon: "▤", label: "Feed" },
-  { to: "/saved", icon: "★", label: "Saved" },
-  { to: "/notifications", icon: <BellIcon />, label: "Notifications", unread: true },
-  { to: "/notices", icon: "✉", label: "Private notices" },
-  { to: "/faq", icon: "?", label: "FAQ assistant" },
-  { to: "/profile", icon: "♙", label: "Profile" },
+  { to: "/feed", icon: <Newspaper size={18} />, label: "Feed" },
+  { to: "/saved", icon: <Bookmark size={18} />, label: "Saved" },
+  { to: "/notifications", icon: <Bell size={18} />, label: "Notifications", unread: true },
+  { to: "/notices", icon: <Mail size={18} />, label: "Private notices" },
+  { to: "/faq", icon: <CircleHelp size={18} />, label: "FAQ assistant" },
+  { to: "/profile", icon: <UserRound size={18} />, label: "Profile" },
 ];
 
 const STAFF_LINKS = [
-  { to: "/staff", icon: "⌂", label: "Dashboard", end: true },
-  { to: "/staff/announcements/new", icon: "＋", label: "Create announcement" },
-  { to: "/staff/notices", icon: "✉", label: "Private notices" },
-  { to: "/faq", icon: "?", label: "FAQ" },
-  { to: "/profile", icon: "♙", label: "Profile" },
+  { to: "/staff", icon: <LayoutDashboard size={18} />, label: "Dashboard", end: true },
+  { to: "/staff/announcements/new", icon: <SquarePen size={18} />, label: "Create announcement" },
+  { to: "/staff/notices", icon: <Mail size={18} />, label: "Private notices" },
+  { to: "/faq", icon: <CircleHelp size={18} />, label: "FAQ" },
+  { to: "/profile", icon: <UserRound size={18} />, label: "Profile" },
 ];
 
 const navClass = ({ isActive }) => `nav-item${isActive ? " active" : ""}`;
@@ -35,7 +35,7 @@ export default function Sidebar({ open }) {
   const links = !isPublisher(user)
     ? STUDENT_LINKS
     : user.role === ROLES.ADMIN
-      ? [...STAFF_LINKS.slice(0, 2), { to: "/staff/moderation", icon: "⚑", label: "Moderation" }, ...STAFF_LINKS.slice(2)]
+      ? [...STAFF_LINKS.slice(0, 2), { to: "/staff/moderation", icon: <Flag size={18} />, label: "Moderation" }, ...STAFF_LINKS.slice(2)]
       : STAFF_LINKS;
 
   const handleLogout = async () => {
@@ -71,7 +71,7 @@ export default function Sidebar({ open }) {
 
       <div className="sidebar-bottom">
         <button type="button" className="nav-item" onClick={handleLogout}>
-          <span aria-hidden="true">↪</span> Log out
+          <span aria-hidden="true"><LogOut size={18} /></span> Log out
         </button>
         <div className="sidebar-user">
           <div className="avatar" aria-hidden="true">{initials(user.display_name)}</div>
