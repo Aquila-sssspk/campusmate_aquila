@@ -1,187 +1,234 @@
-# CampusMate — Your Campus. One Place.
+# KBU Connect
 
-University announcements and student inquiry portal.
+**One place for university announcements, a personalised feed and reliable deadline reminders.**
 
-- **Backend:** Django 5 + Django REST Framework + MySQL, JWT authentication
-- **Frontend:** React 18 + Vite + React Router, using the original Navy & Cream design system
+Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate codebase
+(Django REST API + React/Vite).
+
+> **Prototype notice.** KBU Connect is a hackathon prototype. It is not an official
+> Kasem Bundit University service and is not endorsed by the university. All faculties,
+> departments, offices, people and announcements in the seed data are **sample / demo
+> content**. Faculty and department names are prefixed with "Sample".
 
 ---
+
+## What works
+
+| Area | Status |
+|---|---|
+| Roles: Student, Staff, Admin; JWT auth (djangorestframework-simplejwt) | ✅ |
+| Public sign-up creates **students only** (any `role` sent is ignored) | ✅ |
+| Server-side permissions: staff manage **their own** posts, admins manage all | ✅ |
+| Student profile: faculty, department, year, followed categories, email reminder toggle | ✅ |
+| Feed: "For you" (audience-matched, followed categories first) and "All announcements" (eligibility shown) | ✅ |
+| Search (title + description), category filter, loading / empty / error states | ✅ |
+| "Closing soon", "Registration closed", "Cancelled" states | ✅ |
+| Detail page with event date, location, deadline, validated action link, Save & remind me | ✅ |
+| Saved list: upcoming deadlines first, closed/cancelled kept with labels, remove | ✅ |
+| In-app notifications: on first publish (matching students), on date/deadline/location change and cancellation (savers) | ✅ |
+| 24-hour deadline email reminder: durable jobs, idempotent worker, reschedule/cancel rules | ✅ |
+| Email: SMTP adapter + **local dev outbox** (not delivered) when SMTP is not configured | ✅ |
+| Staff dashboard: Draft / Published / Archived / Cancelled, create, edit, preview, publish, archive, cancel (with confirmation) | ✅ |
+| Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
+| Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 
 ## Project structure
 
 ```
 campusmate/
-├── docker-compose.yml          # MySQL + API + React in one command (optional)
-├── backend/
-│   ├── manage.py
-│   ├── requirements.txt
-│   ├── .env.example            # copy to .env
-│   ├── Dockerfile
-│   ├── config/                 # Django project: settings, urls, wsgi/asgi
-│   ├── scripts/
-│   │   ├── create_database.sql # creates the MySQL database + user
-│   │   └── entrypoint.sh       # Docker startup (wait for DB, migrate, seed)
-│   └── apps/
-│       ├── core/               # shared permissions, pagination, base model
-│       ├── accounts/           # custom User (email login, student/staff role), JWT auth
-│       │   └── management/commands/seed_demo.py
-│       ├── announcements/      # announcements CRUD, visibility rules, stats
-│       └── inquiries/          # student questions, staff responses, stats
-└── frontend/
-    ├── package.json
-    ├── vite.config.js          # proxies /api -> Django in development
-    ├── index.html
-    └── src/
-        ├── main.jsx / App.jsx  # providers + routes
-        ├── api/                # axios client (JWT + auto refresh) and endpoint modules
-        ├── context/            # AuthContext, ToastContext
-        ├── hooks/              # useAsync, useDebounce
-        ├── components/
-        │   ├── layout/         # AppLayout, Sidebar, Topbar, MobileHeader, Footer
-        │   ├── routing/        # ProtectedRoute, RoleRoute
-        │   └── ui/             # StatusBadge, StatCard, Pagination, Spinner, ...
-        ├── pages/
-        │   ├── auth/           # LoginPage
-        │   ├── student/        # Dashboard, Announcements, Inquiries, Help
-        │   ├── staff/          # Staff dashboard, manage announcements/inquiries
-        │   └── shared/         # Profile, 404
-        ├── constants/ utils/
-        └── styles/             # style.css (original) + additions.css
+├── backend/                     Django 5 + DRF
+│   ├── apps/accounts/           User (email login, role, student profile), auth endpoints, seed_demo command
+│   ├── apps/announcements/      Announcement, saves, views, clicks
+│   │   ├── rules.py             pure rules: audience matching, registration state, URL validation
+│   │   └── services.py          publish / update / archive / cancel / save (permission checks live here)
+│   ├── apps/notifications/      Notification, ReminderJob, EmailOutbox
+│   │   ├── reminders.py         scheduling + idempotent processing
+│   │   ├── email.py             SMTP adapter / dev outbox
+│   │   └── management/commands/process_reminders.py   the reminder worker
+│   ├── apps/inquiries/          CampusMate inquiries API (kept, but no longer shown in the UI)
+│   └── apps/core/catalog.py     categories + SAMPLE faculties/departments
+└── frontend/                    React 18 + Vite
+    └── src/pages/{auth,student,staff,shared}
 ```
 
----
+## Setup (local, no paid services)
 
-## Option A — Run locally (recommended for development)
+Requirements: Python 3.11+, Node.js 18+. SQLite is used by default; MySQL still works
+(set `DB_ENGINE=mysql` and the `DB_*` variables).
 
-### 1. Requirements
-- Python 3.11+
-- Node.js 18+
-- MySQL 8
-
-### 2. Create the MySQL database
+### 1. Backend
 
 ```bash
 cd backend
-mysql -u root -p < scripts/create_database.sql
-```
-
-This creates database `campusmate` and user `campusmate` / `campusmate_password`.
-Change the password in the script **and** in `.env` for anything beyond local use.
-
-### 3. Backend
-
-```bash
-cd backend
-python -m venv venv
-# Windows:  venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env .env          # Windows: copy .env .env
+cp .env.example .env                 # Windows: copy .env.example .env
 
-python manage.py migrate
-python manage.py seed_demo    # demo users, announcements, inquiries
-python manage.py runserver
+python manage.py migrate             # create the database
+python manage.py seed_demo --reset   # demo users + announcements (dates relative to now)
+python manage.py runserver           # http://127.0.0.1:8000/api/
 ```
 
-API: http://127.0.0.1:8000/api/  ·  Django admin: http://127.0.0.1:8000/admin/
+> **Coming from the old CampusMate schema?** The initial migrations were rebuilt for KBU
+> Connect. Delete `backend/db.sqlite3` (or drop the MySQL database) and run `migrate` again.
 
-> No MySQL yet? Set `DB_ENGINE=sqlite` in `.env` to try the app with SQLite.
-
-### 4. Frontend
+### 2. Frontend
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev                          # http://localhost:5173 (proxies /api to Django)
 ```
 
-Open http://localhost:5173
-
-### Demo accounts
-
-| Role    | Email                      | Password       |
-|---------|----------------------------|----------------|
-| Student | student@university.ac.th   | Student@1234   |
-| Staff   | admin@university.ac.th     | Admin@1234     |
-
-The staff account is also a Django superuser, so it can sign in to `/admin/`.
-
----
-
-## Option B — Docker
-
-```bash
-docker compose up --build
-```
-
-Starts MySQL, runs migrations, seeds demo data, and serves the API on :8000 and React on :5173.
-
----
-
-## Run the tests
+### 3. Reminder worker
 
 ```bash
 cd backend
-python manage.py test apps          # uses MySQL (needs test_campusmate privileges)
-DB_ENGINE=sqlite python manage.py test apps   # or run against SQLite
+python manage.py process_reminders             # process due reminders once
+python manage.py process_reminders --loop 60   # keep running locally, every 60 s
 ```
 
----
+For a live demo without waiting a day, you can process reminders **as if** it were a
+later time (demo/testing only):
 
-## API reference
+```bash
+python manage.py process_reminders --simulate-now "2026-12-13T12:30+07:00"
+```
 
-All endpoints except login/register/refresh need `Authorization: Bearer <access token>`.
-List endpoints are paginated: `?page=2&page_size=20` → `{count, next, previous, results}`.
+**Production scheduling.** Run `python manage.py process_reminders` every 1–5 minutes
+from a scheduler (cron, systemd timer, Kubernetes CronJob, or a managed scheduler), e.g.:
 
-### Auth
-| Method | Endpoint              | Description                                  |
-|--------|-----------------------|----------------------------------------------|
-| POST   | `/api/auth/login/`    | `{email, password}` → `{access, refresh, user}` |
-| POST   | `/api/auth/refresh/`  | `{refresh}` → new `{access, refresh}`        |
-| POST   | `/api/auth/logout/`   | `{refresh}` — blacklists the refresh token   |
-| POST   | `/api/auth/register/` | Student self-registration                    |
-| GET/PATCH | `/api/auth/me/`    | Current user profile                         |
+```cron
+*/5 * * * * cd /srv/kbu-connect/backend && .venv/bin/python manage.py process_reminders >> /var/log/kbu-reminders.log 2>&1
+```
 
-### Announcements
-| Method | Endpoint                         | Who      | Notes |
-|--------|----------------------------------|----------|-------|
-| GET    | `/api/announcements/`            | All      | `?search=`, `?category=`, `?status=`, `?audience=`, `?ordering=-publish_date` |
-| GET    | `/api/announcements/{id}/`       | All      | |
-| POST   | `/api/announcements/`            | Staff    | |
-| PUT/PATCH | `/api/announcements/{id}/`    | Staff    | |
-| DELETE | `/api/announcements/{id}/`       | Staff    | |
-| GET    | `/api/announcements/stats/`      | Staff    | `{total, published, draft}` |
+Running it more often, twice, or concurrently is safe: each job is claimed with a
+conditional `UPDATE` (only one worker wins), each sent email has a one-to-one link to its
+job, and a job already sent for a given deadline is never sent again.
 
-Students only see announcements that are **published**, whose **publish date has arrived**, and that are **not "Staff Only"**.
+## Demo accounts
 
-### Inquiries
-| Method | Endpoint                         | Who      | Notes |
-|--------|----------------------------------|----------|-------|
-| GET    | `/api/inquiries/`                | All      | Students: own only. Staff: all. `?status=`, `?search=` |
-| GET    | `/api/inquiries/{id}/`           | All      | Students: own only |
-| POST   | `/api/inquiries/`                | Student  | `{subject, message, announcement?}` |
-| POST   | `/api/inquiries/{id}/respond/`   | Staff    | `{response, status}` |
-| GET    | `/api/inquiries/stats/`          | All      | `{total, open, pending, resolved}` scoped to caller |
+| Role | Email | Password | Notes |
+|---|---|---|---|
+| Student | `student@kbuconnect.test` | `Student@1234` | Sample Faculty of IT, Software Dev., Year 2; follows Trips, Clubs |
+| Student | `student2@kbuconnect.test` | `Student@1234` | Sample Faculty of Business, Marketing, Year 1 |
+| Staff | `staff@kbuconnect.test` | `Staff@1234` | Sample Student Affairs Office |
+| Staff | `staff2@kbuconnect.test` | `Staff@1234` | Sample Academic Office |
+| Admin | `admin@kbuconnect.test` | `Admin@1234` | Manages all announcements; also a Django superuser (`/admin/`) |
 
----
+Staff and admin accounts can only be created by an admin (Django admin or `createsuperuser`).
 
-## Design notes
+## Email configuration
 
-- **Roles** are stored on the user (`student` / `staff`) and enforced on the server with DRF
-  permission classes — the React route guards are only for user experience.
-- **Choice values** (e.g. `published`, `open`) are stable lowercase keys; the API also returns
-  `*_display` labels for the UI.
-- **JWT:** short-lived access tokens with rotating refresh tokens and blacklisting on logout.
-  The React client refreshes expired tokens automatically and shares one refresh request.
-  "Remember me" stores tokens in `localStorage`; otherwise `sessionStorage`.
-- **MySQL driver:** PyMySQL (pure Python), so `pip install` works on Windows without build tools.
+| Variable | Meaning |
+|---|---|
+| `SMTP_HOST` | Empty → **local dev outbox**: emails are saved in the database and shown at **Email outbox (dev)** in the app. They are **not delivered**. Set it to send through a real SMTP server. |
+| `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS` | SMTP connection settings |
+| `EMAIL_FROM` | Sender address |
+| `FRONTEND_URL` | Base URL used for links inside emails |
 
-## Production checklist
+The SMTP path uses Django's standard SMTP backend but has **not** been tested against a
+real mail server in this prototype. Every email (SMTP or not) is also recorded in the
+outbox table with its transport.
 
-- Set `DJANGO_DEBUG=False`, a strong `DJANGO_SECRET_KEY`, and real `DJANGO_ALLOWED_HOSTS`.
-- Set `CORS_ALLOWED_ORIGINS` to your frontend domain and `VITE_API_URL` to the API URL.
-- `npm run build` and serve `frontend/dist/` from a web server/CDN (route all paths to `index.html`).
-- Run Django with Gunicorn behind Nginx (the Dockerfile already uses Gunicorn).
-- Use a dedicated MySQL user with a strong password and regular backups.
+## Tests, lint and build
+
+```bash
+# backend
+cd backend
+python manage.py test apps                    # 58 tests
+pip install -r requirements-dev.txt && ruff check .
+
+# frontend
+cd frontend
+npm run lint
+npm run build
+```
+
+Focused tests cover: role and ownership enforcement (API level), public sign-up role
+restriction, audience matching (OR within a field, AND across fields, empty = no
+restriction), draft/archived/scheduled visibility, registration deadline boundaries
+(exactly 24 h, exactly at the deadline), URL validation, publish-notification idempotency,
+and reminder scheduling, rescheduling, cancellation (unsave, cancel, reminders off,
+deadline moved into the last 24 h) and duplicate prevention.
+
+## Demo walkthrough (about 3 minutes)
+
+1. **Staff publishes a targeted trip.** Sign in as `staff@kbuconnect.test`. Click
+   **Create announcement**. Title "Ayutthaya heritage study trip", category **Trips**,
+   audience **Selected students → Sample Faculty of Information Technology + Year 2**.
+   Set the event date 5 days ahead and the registration deadline 3 days ahead (the form
+   says these are **Bangkok time**), a location, button label "Register" and a link.
+   Click **Save & preview** to show the draft preview, go back and **Publish**.
+2. **Student finds and saves it.** In another browser/incognito window sign in as
+   `student@kbuconnect.test`. The bell shows a new notification and the trip is at the top
+   of **For you** (Trips is a followed category). Open it and tap **Save & remind me**: the
+   toast shows when the reminder is scheduled. (Optional: sign in as `student2` to show the
+   trip is not in their "For you" but is visible under "All announcements" as not targeted.)
+3. **Reminder appears in the local email outbox.** Run the worker as if it were ~24 hours
+   before the deadline:
+   `python manage.py process_reminders --simulate-now "<deadline minus 23h59m, with +07:00>"`.
+   Run it again to show `sent=0` (no duplicates). As the student, open **Email outbox (dev)**:
+   the reminder is there, clearly marked **Not delivered (dev outbox)**.
+4. **Staff changes the location.** As staff, **Edit** the trip, change the location and
+   **Save changes**. The banner explains no new "new announcement" notification is sent.
+   The dashboard shows unique views, saves and link clicks.
+5. **Student receives an update.** As the student, open **Notifications**: "Updated: … The
+   location changed." links back to the announcement with the new location.
+
+Also worth showing: the seeded "Merit scholarship" (Closing soon, saved without a reminder
+because it was saved inside the last 24 h), "Inter-faculty futsal" (Registration closed,
+Register disabled), and "Weekend volunteering trip" (Cancelled).
+
+## API overview
+
+All endpoints except login/register/refresh/meta need `Authorization: Bearer <access>`.
+
+| Method | Endpoint | Who | Notes |
+|---|---|---|---|
+| POST | `/api/auth/login/`, `/api/auth/refresh/`, `/api/auth/logout/` | All | JWT |
+| POST | `/api/auth/register/` | Public | Always creates a student |
+| GET/PATCH | `/api/auth/me/` | Signed in | Profile; `role` is read-only |
+| GET | `/api/meta/` | Public | Categories, sample faculties/departments |
+| GET | `/api/announcements/?tab=for_you\|all&search=&category=` | Signed in | Student feed |
+| GET | `/api/announcements/{id}/` | Signed in | Records a unique view for students |
+| POST/PATCH/DELETE | `/api/announcements/…` | Staff (own) / Admin | DELETE only for drafts |
+| POST | `/api/announcements/{id}/publish\|archive\|cancel/` | Staff (own) / Admin | |
+| POST/DELETE | `/api/announcements/{id}/save/` | Student | Save / unsave |
+| POST | `/api/announcements/{id}/click/` | Signed in | Records a click, returns the validated URL |
+| GET | `/api/announcements/manage/?status=` | Staff / Admin | Dashboard list with metrics |
+| GET | `/api/saved/` | Student | Saved list |
+| GET | `/api/notifications/`, POST `/api/notifications/{id}/read/`, `/read-all/` | Signed in | Own inbox only |
+| GET | `/api/outbox/` | Signed in | Own emails (admins: all) |
+
+## Assumptions and design decisions
+
+- **Stack:** extends the existing Django/DRF + React/Vite code rather than starting a new
+  Next.js app, as the team chose. SQLite is the default for local development.
+- **Times:** stored in UTC (Django `USE_TZ=True`), displayed in Asia/Bangkok. The staff
+  editor interprets entered dates as Bangkok time (UTC+7, no daylight saving).
+- **Cancelled posts stay visible** in the feed with a Cancelled label so students who saw
+  them are not confused; drafts and archived posts are never shown to students.
+- **Publish notifications are sent once per post**, guarded by `publish_notified_at`; editing,
+  archiving and re-publishing never re-notify.
+- **Change notifications** go to students who saved the post, for changes to the event date,
+  registration deadline or location of a published post, and on cancellation.
+- **Reminders:** one per (student, post). If a deadline is moved after a reminder was sent,
+  a new reminder is scheduled for the new deadline (if it is still more than 24 h away).
+- **Audience targeting is relevance, not access control.** Every student can browse all
+  published posts; "All announcements" shows whether each one targets them.
+- A student with an incomplete profile only matches "All students" posts and fields their
+  profile leaves empty are treated as not matching a restricted field.
+- The CampusMate **inquiries** API is kept but its screens were removed from the UI because
+  chat/comment-like features are out of scope for KBU Connect.
+
+## Known limitations
+
+- SMTP delivery is implemented but untested with a real server; the default is the dev outbox.
+- A worker that crashes after the SMTP server accepted a message but before marking the job
+  sent can, after the 15-minute stale-lock recovery, send that one reminder again.
+- The "For you" feed is computed in Python per request: fine for a demo, would need
+  database-side filtering at scale.
+- No password reset, email verification, rate limiting beyond DRF throttles, or file uploads.
+- Not deployed; no production hardening review beyond the existing CampusMate checklist.

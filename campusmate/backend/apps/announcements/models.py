@@ -36,7 +36,7 @@ class AnnouncementQuerySet(models.QuerySet):
 
 
 class Announcement(TimeStampedModel):
-    Category = models.TextChoices("Category", [(v.upper(), (v, l)) for v, l in CATEGORIES])
+    Category = models.TextChoices("Category", [(v.upper(), (v, label)) for v, label in CATEGORIES])
 
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"

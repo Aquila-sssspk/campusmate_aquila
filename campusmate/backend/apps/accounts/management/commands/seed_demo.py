@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.announcements import services
-from apps.announcements.models import Announcement, SavedAnnouncement
+from apps.announcements.models import Announcement
 from apps.inquiries.models import Inquiry
 from apps.notifications.models import EmailOutbox, Notification, ReminderJob
 

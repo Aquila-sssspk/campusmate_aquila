@@ -30,7 +30,8 @@ export default function FeedPage() {
 
   const setParam = (key, value) => {
     const next = new URLSearchParams(params);
-    if (!value || value === "all" || (key === "tab" && value === "for_you")) next.delete(key);
+    const isDefault = key === "tab" ? value === "for_you" : !value || value === "all";
+    if (isDefault) next.delete(key);
     else next.set(key, value);
     setParams(next, { replace: true });
   };

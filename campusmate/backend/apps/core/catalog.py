@@ -64,7 +64,7 @@ YEARS = [1, 2, 3, 4, 5, 6]
 
 def catalog_payload() -> dict:
     return {
-        "categories": [{"value": c, "label": l} for c, l in CATEGORIES],
+        "categories": [{"value": c, "label": label} for c, label in CATEGORIES],
         "faculties": [
             {
                 "value": code,

@@ -198,3 +198,9 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
   .filter-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .filter-tab { white-space: nowrap; }
 }
+
+@media (max-width: 767px) {
+  /* The bottom nav carries notifications and profile on phones. */
+  .topbar { display: none; }
+  .toast { bottom: 84px; left: 12px; right: 12px; max-width: none; }
+}
