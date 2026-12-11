@@ -4,6 +4,7 @@ import { isPublisher } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useUnread } from "../../context/UnreadContext";
 import { formatLongToday, initials } from "../../utils/format";
+import BellIcon from "../ui/BellIcon";
 
 export default function Topbar() {
   const { user } = useAuth();
@@ -21,7 +22,7 @@ export default function Topbar() {
             className="icon-btn notification-btn"
             aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
           >
-            🔔{unread > 0 && <span className="bell-dot">{unread}</span>}
+            <BellIcon size={20} />{unread > 0 && <span className="bell-dot">{unread}</span>}
           </Link>
         )}
         <Link to="/profile" className="top-user">

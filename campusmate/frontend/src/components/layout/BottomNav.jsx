@@ -3,11 +3,12 @@ import { NavLink } from "react-router-dom";
 import { isPublisher, ROLES } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useUnread } from "../../context/UnreadContext";
+import BellIcon from "../ui/BellIcon";
 
 const STUDENT = [
   { to: "/feed", icon: "▤", label: "Feed" },
   { to: "/saved", icon: "★", label: "Saved" },
-  { to: "/notifications", icon: "🔔", label: "Alerts", unread: true },
+  { to: "/notifications", icon: <BellIcon />, label: "Alerts", unread: true },
   { to: "/notices", icon: "✉", label: "Notices" },
   { to: "/faq", icon: "?", label: "FAQ" },
 ];

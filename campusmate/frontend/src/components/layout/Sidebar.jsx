@@ -5,11 +5,12 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useUnread } from "../../context/UnreadContext";
 import { initials } from "../../utils/format";
+import BellIcon from "../ui/BellIcon";
 
 const STUDENT_LINKS = [
   { to: "/feed", icon: "▤", label: "Feed" },
   { to: "/saved", icon: "★", label: "Saved" },
-  { to: "/notifications", icon: "🔔", label: "Notifications", unread: true },
+  { to: "/notifications", icon: <BellIcon />, label: "Notifications", unread: true },
   { to: "/notices", icon: "✉", label: "Private notices" },
   { to: "/faq", icon: "?", label: "FAQ assistant" },
   { to: "/profile", icon: "♙", label: "Profile" },
