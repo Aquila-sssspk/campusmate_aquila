@@ -67,6 +67,8 @@ function validate(form) {
     errors.registration_fields = "Every form field needs a label.";
   if (form.registration_fields.some((f) => f.type === "select" && !(f.options || []).some((o) => o.trim())))
     errors.registration_fields = "Dropdown fields need at least one option.";
+  if (form.expires_at && form.registration_deadline && form.expires_at < form.registration_deadline)
+    errors.expires_at = "Students would lose the post before registration closes. Pick a later date or leave it empty.";
   if (form.registration_deadline && form.event_at && form.registration_deadline > form.event_at)
     errors.registration_deadline = "Registration should close before the event starts.";
   return errors;
@@ -318,6 +320,12 @@ export default function AnnouncementFormPage() {
             ))}
           </div>
         </fieldset>
+
+        <label htmlFor="expires_at">Archive from feeds on (optional, Bangkok time)</label>
+        <input id="expires_at" type="datetime-local" value={form.expires_at}
+          onChange={(e) => set("expires_at", e.target.value)} aria-invalid={Boolean(errors.expires_at)} />
+        {fieldError("expires_at")}
+        <p className="muted small-note">After this date the post disappears from students' feeds. You still see it in your dashboard, marked Expired.</p>
 
         <fieldset aria-describedby={errors.audience ? "audience-error" : undefined}>
           <legend>Intended audience *</legend>
