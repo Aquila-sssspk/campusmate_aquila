@@ -1,29 +1,25 @@
-// Values must match the TextChoices defined in the Django models.
+// Values must match the choices defined in the Django backend (apps/core/catalog.py).
 
-export const ROLES = { STUDENT: "student", STAFF: "staff" };
+export const ROLES = { STUDENT: "student", STAFF: "staff", ADMIN: "admin" };
+
+export const isPublisher = (user) => user?.role === ROLES.STAFF || user?.role === ROLES.ADMIN;
+export const homePathFor = (user) => (isPublisher(user) ? "/staff" : "/feed");
 
 export const CATEGORIES = [
   { value: "academic", label: "Academic" },
-  { value: "registration", label: "Registration" },
-  { value: "examination", label: "Examination" },
-  { value: "events", label: "Events" },
+  { value: "trips", label: "Trips" },
+  { value: "scholarships", label: "Scholarships" },
+  { value: "clubs", label: "Clubs" },
+  { value: "sports", label: "Sports" },
   { value: "general", label: "General" },
 ];
 
-export const AUDIENCES = [
-  { value: "all", label: "All Students" },
-  { value: "undergraduate", label: "Undergraduate Students" },
-  { value: "postgraduate", label: "Postgraduate Students" },
-  { value: "staff", label: "Staff Only" },
-];
-
 export const ANNOUNCEMENT_STATUSES = [
-  { value: "published", label: "Published" },
   { value: "draft", label: "Draft" },
+  { value: "published", label: "Published" },
+  { value: "archived", label: "Archived" },
+  { value: "cancelled", label: "Cancelled" },
 ];
 
-export const INQUIRY_STATUSES = [
-  { value: "open", label: "Open" },
-  { value: "pending", label: "Pending" },
-  { value: "resolved", label: "Resolved" },
-];
+export const YEARS = [1, 2, 3, 4, 5, 6];
+export const TIMEZONE = "Asia/Bangkok";

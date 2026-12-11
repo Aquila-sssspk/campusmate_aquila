@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { getErrorMessage } from "../../api/client";
-import { ROLES } from "../../constants/options";
+import { homePathFor } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 
@@ -30,7 +30,7 @@ export default function LoginPage() {
     try {
       const profile = await login(form.email.trim(), form.password, form.remember);
       showToast(`Welcome back, ${profile.display_name.split(" ")[0]}!`);
-      const home = profile.role === ROLES.STAFF ? "/staff" : "/dashboard";
+      const home = homePathFor(profile);
       navigate(location.state?.from?.pathname || home, { replace: true });
     } catch (err) {
       setError(
@@ -46,25 +46,25 @@ export default function LoginPage() {
   return (
     <section className="login-screen">
       <div className="login-brand">
-        <div className="brand-logo">C</div>
-        <h1>CampusMate</h1>
-        <p>Your Campus. One Place.</p>
+        <div className="brand-logo" aria-hidden="true">K</div>
+        <h1>KBU Connect</h1>
+        <p>University announcements, personalised.</p>
         <div className="login-decoration">
           <span>✦</span>
           <h2>
-            Your university
+            Never miss a
             <br />
-            life, simplified.
+            deadline again.
           </h2>
-          <p>Stay informed. Ask questions. Get answers.</p>
+          <p>Hackathon prototype · not an official KBU service</p>
         </div>
       </div>
 
       <div className="login-form-area">
         <form className="login-card" onSubmit={handleSubmit} noValidate>
-          <span className="eyebrow">WELCOME TO CAMPUSMATE</span>
+          <span className="eyebrow">WELCOME TO KBU CONNECT</span>
           <h2>Welcome back!</h2>
-          <p className="muted">Sign in to access your university portal.</p>
+          <p className="muted">Sign in to see announcements for you.</p>
 
           {error && <div className="form-error" role="alert">{error}</div>}
 
@@ -74,7 +74,7 @@ export default function LoginPage() {
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="student@university.ac.th"
+            placeholder="you@example.com"
             value={form.email}
             onChange={handleChange}
             required
@@ -121,8 +121,16 @@ export default function LoginPage() {
             {submitting ? "Signing in…" : "Sign In →"}
           </button>
           <p className="demo-hint">
-            Demo: student@university.ac.th / Student@1234 · admin@university.ac.th / Admin@1234
+            New student? <Link to="/signup">Create an account</Link>
           </p>
+          <div className="demo-accounts">
+            <strong>Demo accounts</strong>
+            <ul>
+              <li>Student: student@kbuconnect.test / Student@1234</li>
+              <li>Staff: staff@kbuconnect.test / Staff@1234</li>
+              <li>Admin: admin@kbuconnect.test / Admin@1234</li>
+            </ul>
+          </div>
         </form>
       </div>
     </section>

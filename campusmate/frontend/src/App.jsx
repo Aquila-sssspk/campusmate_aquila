@@ -3,61 +3,61 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/layout/AppLayout";
 import ProtectedRoute from "./components/routing/ProtectedRoute";
 import RoleRoute from "./components/routing/RoleRoute";
-import { ROLES } from "./constants/options";
+import { homePathFor } from "./constants/options";
 import { useAuth } from "./context/AuthContext";
+import { UnreadProvider } from "./context/UnreadContext";
 
 import LoginPage from "./pages/auth/LoginPage";
+import SignupPage from "./pages/auth/SignupPage";
 import NotFoundPage from "./pages/shared/NotFoundPage";
+import OutboxPage from "./pages/shared/OutboxPage";
 import ProfilePage from "./pages/shared/ProfilePage";
 
 import AnnouncementDetailPage from "./pages/student/AnnouncementDetailPage";
-import AnnouncementsPage from "./pages/student/AnnouncementsPage";
-import DashboardPage from "./pages/student/DashboardPage";
-import HelpPage from "./pages/student/HelpPage";
-import InquiryDetailPage from "./pages/student/InquiryDetailPage";
-import MyInquiriesPage from "./pages/student/MyInquiriesPage";
-import SubmitInquiryPage from "./pages/student/SubmitInquiryPage";
+import FeedPage from "./pages/student/FeedPage";
+import NotificationsPage from "./pages/student/NotificationsPage";
+import SavedPage from "./pages/student/SavedPage";
 
 import AnnouncementFormPage from "./pages/staff/AnnouncementFormPage";
-import ManageAnnouncementsPage from "./pages/staff/ManageAnnouncementsPage";
-import ManageInquiriesPage from "./pages/staff/ManageInquiriesPage";
 import StaffDashboardPage from "./pages/staff/StaffDashboardPage";
-import StaffInquiryDetailPage from "./pages/staff/StaffInquiryDetailPage";
 
 function HomeRedirect() {
   const { user } = useAuth();
-  return <Navigate to={user?.role === ROLES.STAFF ? "/staff" : "/dashboard"} replace />;
+  return <Navigate to={homePathFor(user)} replace />;
 }
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
 
       <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
+        <Route
+          element={
+            <UnreadProvider>
+              <AppLayout />
+            </UnreadProvider>
+          }
+        >
           <Route index element={<HomeRedirect />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="outbox" element={<OutboxPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          {/* Detail page is shared: students read it, staff use it as preview. */}
+          <Route path="announcements/:id" element={<AnnouncementDetailPage />} />
 
-          {/* Student portal */}
-          <Route element={<RoleRoute role={ROLES.STUDENT} />}>
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="announcements" element={<AnnouncementsPage />} />
-            <Route path="announcements/:id" element={<AnnouncementDetailPage />} />
-            <Route path="inquiries" element={<MyInquiriesPage />} />
-            <Route path="inquiries/new" element={<SubmitInquiryPage />} />
-            <Route path="inquiries/:id" element={<InquiryDetailPage />} />
-            <Route path="help" element={<HelpPage />} />
+          {/* Student */}
+          <Route element={<RoleRoute role="student" />}>
+            <Route path="feed" element={<FeedPage />} />
+            <Route path="saved" element={<SavedPage />} />
           </Route>
 
-          {/* Staff portal */}
-          <Route path="staff" element={<RoleRoute role={ROLES.STAFF} />}>
+          {/* Staff and admin */}
+          <Route path="staff" element={<RoleRoute role="publisher" />}>
             <Route index element={<StaffDashboardPage />} />
-            <Route path="announcements" element={<ManageAnnouncementsPage />} />
             <Route path="announcements/new" element={<AnnouncementFormPage />} />
             <Route path="announcements/:id/edit" element={<AnnouncementFormPage />} />
-            <Route path="inquiries" element={<ManageInquiriesPage />} />
-            <Route path="inquiries/:id" element={<StaffInquiryDetailPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

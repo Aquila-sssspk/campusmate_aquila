@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
+import BottomNav from "./BottomNav";
 import Footer from "./Footer";
 import MobileHeader from "./MobileHeader";
 import Sidebar from "./Sidebar";
@@ -18,16 +19,18 @@ export default function AppLayout() {
 
   return (
     <div className="app">
-      <MobileHeader onToggleMenu={() => setMenuOpen((open) => !open)} />
+      <a href="#main" className="skip-link">Skip to content</a>
+      <MobileHeader menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((open) => !open)} />
       <Sidebar open={menuOpen} />
 
-      <main className="main-content">
+      <main className="main-content" id="main">
         <Topbar />
         <div className="page-container">
           <Outlet />
         </div>
         <Footer />
       </main>
+      <BottomNav />
     </div>
   );
 }

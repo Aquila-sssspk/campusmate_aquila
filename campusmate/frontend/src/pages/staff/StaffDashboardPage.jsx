@@ -1,26 +1,68 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { announcementsApi } from "../../api/announcements";
-import { inquiriesApi } from "../../api/inquiries";
+import { getErrorMessage } from "../../api/client";
+import RegistrationBadge from "../../components/announcements/RegistrationBadge";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import EmptyState from "../../components/ui/EmptyState";
 import ErrorState from "../../components/ui/ErrorState";
-import InquiryRow from "../../components/ui/InquiryRow";
 import PageHeading from "../../components/ui/PageHeading";
+import Pagination from "../../components/ui/Pagination";
 import Spinner from "../../components/ui/Spinner";
 import StatCard from "../../components/ui/StatCard";
+import StatusBadge from "../../components/ui/StatusBadge";
+import { ANNOUNCEMENT_STATUSES, ROLES } from "../../constants/options";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import { useAsync } from "../../hooks/useAsync";
+import { formatDateTime } from "../../utils/format";
+
+const PAGE_SIZE = 20;
 
 export default function StaffDashboardPage() {
-  const annStats = useAsync(() => announcementsApi.stats(), []);
-  const inqStats = useAsync(() => inquiriesApi.stats(), []);
-  const recent = useAsync(() => inquiriesApi.list({ page_size: 5 }), []);
+  const { user } = useAuth();
+  const showToast = useToast();
+  const [params, setParams] = useSearchParams();
+  const status = params.get("status") || "published";
+  const [page, setPage] = useState(1);
+  const [confirm, setConfirm] = useState(null); // { item, action }
+  const [busy, setBusy] = useState(false);
+
+  const stats = useAsync(() => announcementsApi.stats(), []);
+  const list = useAsync(() => announcementsApi.manage({ status, page, page_size: PAGE_SIZE }), [status, page]);
+
+  const switchTab = (value) => {
+    setPage(1);
+    setParams({ status: value }, { replace: true });
+  };
+
+  const run = async (item, action) => {
+    setBusy(true);
+    try {
+      await announcementsApi[action](item.id);
+      const msg = {
+        publish: "Published. Matching students were notified.",
+        archive: "Archived. Students no longer see it in the feed.",
+        cancel: "Cancelled. Students who saved it were notified and reminders stopped.",
+      }[action];
+      showToast(msg, "success");
+      setConfirm(null);
+      list.reload();
+      stats.reload();
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <section>
       <PageHeading
-        eyebrow="ADMINISTRATION PORTAL"
-        title="Staff dashboard"
-        description="Manage university communication in one place."
+        eyebrow={user.role === ROLES.ADMIN ? "ADMIN · ALL ANNOUNCEMENTS" : "STAFF · YOUR ANNOUNCEMENTS"}
+        title="Dashboard"
+        description="Create, publish and track announcements."
         action={
           <Link to="/staff/announcements/new" className="btn btn-primary">
             + Create announcement
@@ -29,56 +71,114 @@ export default function StaffDashboardPage() {
       />
 
       <div className="stats-grid">
-        <StatCard label="Total announcements" value={annStats.data?.total} hint="All notices" />
-        <StatCard label="Published" value={annStats.data?.published} hint="Visible to students" />
-        <StatCard label="New inquiries" value={inqStats.data?.open} hint="Awaiting review" />
-        <StatCard label="Pending inquiries" value={inqStats.data?.pending} hint="In progress" />
+        {ANNOUNCEMENT_STATUSES.map((s) => (
+          <StatCard key={s.value} label={s.label} value={stats.data?.[s.value]} />
+        ))}
       </div>
 
-      <div className="content-grid">
-        <div className="panel">
-          <div className="section-heading">
-            <div>
-              <h2>Recent inquiries</h2>
-              <p>Student questions requiring attention.</p>
-            </div>
-            <Link to="/staff/inquiries" className="text-btn">
-              View all →
-            </Link>
-          </div>
-          {recent.loading && <Spinner />}
-          {recent.error && <ErrorState error={recent.error} onRetry={recent.reload} />}
-          {recent.data && recent.data.results.length === 0 && (
-            <EmptyState>No inquiries available.</EmptyState>
-          )}
-          {recent.data?.results.map((inquiry) => (
-            <InquiryRow
-              key={inquiry.id}
-              inquiry={inquiry}
-              to={`/staff/inquiries/${inquiry.id}`}
-              showStudent
-            />
-          ))}
-        </div>
-
-        <div className="panel">
-          <div className="section-heading">
-            <div>
-              <h2>Quick actions</h2>
-              <p>Manage your campus updates.</p>
-            </div>
-          </div>
-          <Link to="/staff/announcements/new" className="action-row">
-            ＋ Create announcement <span>→</span>
-          </Link>
-          <Link to="/staff/announcements" className="action-row">
-            ▤ Manage announcements <span>→</span>
-          </Link>
-          <Link to="/staff/inquiries" className="action-row">
-            ✉ Manage inquiries <span>→</span>
-          </Link>
-        </div>
+      <div className="seg-tabs" role="tablist" aria-label="Announcement status">
+        {ANNOUNCEMENT_STATUSES.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            role="tab"
+            aria-selected={status === s.value}
+            className={`seg-tab${status === s.value ? " active" : ""}`}
+            onClick={() => switchTab(s.value)}
+          >
+            {s.label}
+          </button>
+        ))}
       </div>
+
+      {list.loading && !list.data && <Spinner />}
+      {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
+      {list.data && list.data.results.length === 0 && (
+        <EmptyState title={`No ${status} announcements`}>
+          {status === "draft" ? "Drafts you create will appear here." : "Nothing in this list yet."}
+        </EmptyState>
+      )}
+
+      <div className="manage-list">
+        {list.data?.results.map((item) => (
+          <article key={item.id} className="panel manage-item">
+            <div className="manage-main">
+              <div className="card-badges">
+                <StatusBadge status={item.status} label={item.status_display} />
+                <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
+                <RegistrationBadge state={item.registration_state} />
+              </div>
+              <h3>
+                <Link to={`/announcements/${item.id}`}>{item.title}</Link>
+              </h3>
+              <p className="muted">
+                {item.audience_summary}
+                {item.registration_deadline && ` · Deadline ${formatDateTime(item.registration_deadline)}`}
+                {user.role === ROLES.ADMIN && ` · by ${item.created_by_name || "unknown"}`}
+              </p>
+              <dl className="metrics" aria-label="Engagement">
+                <div><dt>Unique student views</dt><dd>{item.unique_views}</dd></div>
+                <div><dt>Current saves</dt><dd>{item.current_saves}</dd></div>
+                <div><dt>Link clicks</dt><dd>{item.link_clicks}</dd></div>
+              </dl>
+              {item.link_clicks > 0 && (
+                <p className="muted small-note">Link clicks count clicks on the external link, not completed registrations.</p>
+              )}
+            </div>
+            <div className="manage-actions">
+              <Link to={`/announcements/${item.id}`} className="btn btn-outline btn-sm">
+                {item.status === "draft" ? "Preview" : "View"}
+              </Link>
+              {item.status !== "cancelled" && (
+                <Link to={`/staff/announcements/${item.id}/edit`} className="btn btn-outline btn-sm">Edit</Link>
+              )}
+              {(item.status === "draft" || item.status === "archived") && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setConfirm({ item, action: "publish" })}>
+                  Publish
+                </button>
+              )}
+              {item.status === "published" && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirm({ item, action: "archive" })}>
+                  Archive
+                </button>
+              )}
+              {item.status !== "cancelled" && item.status !== "draft" && (
+                <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setConfirm({ item, action: "cancel" })}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      {list.data && <Pagination page={page} count={list.data.count} pageSize={PAGE_SIZE} onChange={setPage} />}
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        busy={busy}
+        danger={confirm?.action === "cancel"}
+        title={
+          confirm?.action === "cancel"
+            ? "Cancel this announcement?"
+            : confirm?.action === "archive"
+              ? "Archive this announcement?"
+              : "Publish this announcement?"
+        }
+        confirmLabel={
+          confirm?.action === "cancel" ? "Yes, cancel it" : confirm?.action === "archive" ? "Archive" : "Publish"
+        }
+        onClose={() => setConfirm(null)}
+        onConfirm={() => run(confirm.item, confirm.action)}
+      >
+        <p><strong>{confirm?.item.title}</strong></p>
+        {confirm?.action === "cancel" && (
+          <p>Students who saved it get a cancellation notice, registration is disabled and pending email reminders stop. This cannot be undone.</p>
+        )}
+        {confirm?.action === "archive" && <p>It will disappear from student feeds. Pending reminders stop.</p>}
+        {confirm?.action === "publish" && (
+          <p>Matching students get an in-app notification the first time a post is published. Re-publishing never notifies twice.</p>
+        )}
+      </ConfirmDialog>
     </section>
   );
 }

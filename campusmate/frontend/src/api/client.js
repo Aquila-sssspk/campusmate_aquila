@@ -2,9 +2,9 @@ import axios from "axios";
 
 export const API_URL = import.meta.env.VITE_API_URL || "/api";
 
-const ACCESS_KEY = "campusmate.access";
-const REFRESH_KEY = "campusmate.refresh";
-export const LOGOUT_EVENT = "campusmate:logout";
+const ACCESS_KEY = "kbuconnect.access";
+const REFRESH_KEY = "kbuconnect.refresh";
+export const LOGOUT_EVENT = "kbuconnect:logout";
 
 /**
  * Tokens live in localStorage when "Remember me" is ticked,

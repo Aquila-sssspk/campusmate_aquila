@@ -1,0 +1,45 @@
+import { Link } from "react-router-dom";
+
+import { formatDate } from "../../utils/format";
+import RegistrationBadge, { DeadlineLine, DemoBadge } from "./RegistrationBadge";
+
+export default function AnnouncementCard({ item, showEligibility = false }) {
+  const cancelled = item.status === "cancelled";
+  return (
+    <article className={`announcement-card kbu-card${cancelled ? " is-cancelled" : ""}`}>
+      <div className="card-badges">
+        <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
+        <RegistrationBadge state={item.registration_state} />
+        {item.is_saved && <span className="saved-badge">★ Saved</span>}
+        <DemoBadge show={item.is_demo} />
+      </div>
+      <h3>
+        <Link to={`/announcements/${item.id}`} className="card-title-link">
+          {item.title}
+        </Link>
+      </h3>
+      <p>{item.excerpt}</p>
+      <DeadlineLine announcement={item} />
+      <dl className="card-facts">
+        <div>
+          <dt>Publisher</dt>
+          <dd>{item.publisher}</dd>
+        </div>
+        <div>
+          <dt>Audience</dt>
+          <dd>{item.audience_summary}</dd>
+        </div>
+        <div>
+          <dt>Published</dt>
+          <dd>{formatDate(item.published_at)}</dd>
+        </div>
+      </dl>
+      {showEligibility && item.eligible === false && (
+        <p className="eligibility-note">Not targeted at your profile. You can still read and save it.</p>
+      )}
+      {showEligibility && item.eligible === true && !item.audience_all && (
+        <p className="eligibility-note ok">✓ Matches your profile</p>
+      )}
+    </article>
+  );
+}

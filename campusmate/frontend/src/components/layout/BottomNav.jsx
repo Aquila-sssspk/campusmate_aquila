@@ -1,0 +1,37 @@
+import { NavLink } from "react-router-dom";
+
+import { isPublisher } from "../../constants/options";
+import { useAuth } from "../../context/AuthContext";
+import { useUnread } from "../../context/UnreadContext";
+
+const STUDENT = [
+  { to: "/feed", icon: "▤", label: "Feed" },
+  { to: "/saved", icon: "★", label: "Saved" },
+  { to: "/notifications", icon: "🔔", label: "Alerts", unread: true },
+  { to: "/profile", icon: "♙", label: "Profile" },
+];
+const STAFF = [
+  { to: "/staff", icon: "⌂", label: "Dashboard", end: true },
+  { to: "/staff/announcements/new", icon: "＋", label: "Create" },
+  { to: "/profile", icon: "♙", label: "Profile" },
+];
+
+/** Thumb-friendly tab bar shown on phones only (see kbu.css). */
+export default function BottomNav() {
+  const { user } = useAuth();
+  const { unread } = useUnread();
+  const links = isPublisher(user) ? STAFF : STUDENT;
+  return (
+    <nav className="bottom-nav" aria-label="Primary">
+      {links.map((l) => (
+        <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `bottom-link${isActive ? " active" : ""}`}>
+          <span aria-hidden="true" className="bottom-icon">
+            {l.icon}
+            {l.unread && unread > 0 && <span className="bell-dot">{unread}</span>}
+          </span>
+          <span>{l.label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}

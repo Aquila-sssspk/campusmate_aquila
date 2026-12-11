@@ -11,7 +11,16 @@ export const announcementsApi = {
   list: (params) => api.get("/announcements/", { params: cleanParams(params) }).then((r) => r.data),
   get: (id) => api.get(`/announcements/${id}/`).then((r) => r.data),
   create: (payload) => api.post("/announcements/", payload).then((r) => r.data),
-  update: (id, payload) => api.put(`/announcements/${id}/`, payload).then((r) => r.data),
+  update: (id, payload) => api.patch(`/announcements/${id}/`, payload).then((r) => r.data),
   remove: (id) => api.delete(`/announcements/${id}/`),
+  publish: (id) => api.post(`/announcements/${id}/publish/`).then((r) => r.data),
+  archive: (id) => api.post(`/announcements/${id}/archive/`).then((r) => r.data),
+  cancel: (id) => api.post(`/announcements/${id}/cancel/`).then((r) => r.data),
+  save: (id) => api.post(`/announcements/${id}/save/`).then((r) => r.data),
+  unsave: (id) => api.delete(`/announcements/${id}/save/`).then((r) => r.data),
+  click: (id) => api.post(`/announcements/${id}/click/`).then((r) => r.data),
+  manage: (params) =>
+    api.get("/announcements/manage/", { params: cleanParams(params) }).then((r) => r.data),
   stats: () => api.get("/announcements/stats/").then((r) => r.data),
+  saved: (params) => api.get("/saved/", { params: cleanParams(params) }).then((r) => r.data),
 };
