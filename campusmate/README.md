@@ -107,6 +107,38 @@ Running it more often, twice, or concurrently is safe: each job is claimed with 
 conditional `UPDATE` (only one worker wins), each sent email has a one-to-one link to its
 job, and a job already sent for a given deadline is never sent again.
 
+## Deploy a test instance (Vercel + Supabase)
+
+One Vercel project serves both parts using [Vercel Services](https://vercel.com/docs/services)
+(beta): the React app (`frontend/`) at `/` and the Django API (`backend/`) at `/api`, `/admin`
+and `/static`. Supabase provides Postgres. Config: `vercel.json`, `backend/pyproject.toml`.
+
+1. **Supabase:** create a project (region: Southeast Asia / Singapore). Open **Connect** and copy
+   the **Transaction pooler** connection string (port 6543). Replace `[YOUR-PASSWORD]` with the
+   database password.
+2. **Vercel:** *Add New → Project → Import* this GitHub repository (the Vercel GitHub app needs
+   access to the organization). Set **Root Directory** to `campusmate`. Before deploying, add
+   these **Environment Variables**:
+
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | the Supabase transaction pooler string from step 1 |
+   | `DJANGO_SECRET_KEY` | a long random string |
+   | `CRON_SECRET` | another long random string (protects `/api/cron/reminders/`) |
+
+3. Deploy. The backend build runs `migrate` and `seed_demo` against Supabase (idempotent; it
+   never resets data), so the demo accounts above work on the deployed site.
+4. Check: `https://<your-app>.vercel.app/api/health/` should return `{"status": "ok"}`, then
+   sign in at `https://<your-app>.vercel.app/`.
+
+Notes:
+- `crons` in `vercel.json` calls the reminder worker daily at 08:00 Bangkok time (Hobby plans
+  allow daily crons only). On Pro you can change the schedule to e.g. `*/5 * * * *`.
+- Without `SMTP_*` variables, reminders go to the dev outbox page and are **not delivered**.
+- The database settings disable persistent connections, server-side cursors and prepared
+  statements, as required by Supabase's transaction pooler. The test suite passes against
+  PostgreSQL 16 locally; the Vercel deployment itself has not been verified from this repo.
+
 ## Demo accounts
 
 | Role | Email | Password | Notes |

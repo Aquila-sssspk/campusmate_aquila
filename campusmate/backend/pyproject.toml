@@ -1,0 +1,24 @@
+# Used by Vercel (Python runtime). Local development can keep using requirements.txt.
+[project]
+name = "kbu-connect-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=5.1,<5.3",
+    "djangorestframework>=3.15,<4.0",
+    "djangorestframework-simplejwt>=5.3,<6.0",
+    "django-cors-headers>=4.4,<5.0",
+    "django-filter>=24.2",
+    "PyMySQL>=1.1,<2.0",
+    "cryptography>=42.0",
+    "python-dotenv>=1.0,<2.0",
+    "psycopg[binary]>=3.2,<4.0",
+]
+
+[tool.vercel]
+entrypoint = "config.wsgi:application"
+
+[tool.vercel.scripts]
+# Runs on every Vercel build, after dependencies are installed:
+# apply migrations to Supabase and load demo data (idempotent, never resets).
+build = "python manage.py migrate --noinput && python manage.py seed_demo"

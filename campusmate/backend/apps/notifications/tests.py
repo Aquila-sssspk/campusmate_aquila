@@ -129,3 +129,18 @@ class ReminderTests(TestCase):
         self.assertEqual(stats["sent"], 0)
         self.assertEqual(self.job().status, "cancelled")
         self.assertEqual(EmailOutbox.objects.count(), 0)
+
+
+class CronEndpointTests(TestCase):
+    URL = "/api/cron/reminders/"
+
+    def test_disabled_without_secret(self):
+        with self.settings(CRON_SECRET=""):
+            self.assertEqual(self.client.get(self.URL).status_code, 403)
+
+    def test_requires_matching_bearer_secret(self):
+        with self.settings(CRON_SECRET="s3cret"):
+            self.assertEqual(self.client.get(self.URL, HTTP_AUTHORIZATION="Bearer nope").status_code, 403)
+            r = self.client.get(self.URL, HTTP_AUTHORIZATION="Bearer s3cret")
+            self.assertEqual(r.status_code, 200)
+            self.assertIn("sent", r.json())

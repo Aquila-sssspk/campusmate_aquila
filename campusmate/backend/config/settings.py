@@ -25,9 +25,19 @@ def env_list(name: str, default: str = "") -> list[str]:
 # --------------------------------------------------------------------------
 # Core
 # --------------------------------------------------------------------------
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-dev-only-change-me")
-DEBUG = env_bool("DJANGO_DEBUG", True)
+# Running on Vercel? (Vercel sets VERCEL=1 at build and run time.)
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
+DEBUG = env_bool("DJANGO_DEBUG", not ON_VERCEL)
+if not SECRET_KEY:
+    if ON_VERCEL and not DEBUG:
+        raise RuntimeError("Set DJANGO_SECRET_KEY in the Vercel project environment variables.")
+    SECRET_KEY = "django-insecure-dev-only-change-me"
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+if ON_VERCEL:
+    ALLOWED_HOSTS += [".vercel.app"]
+    CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "https://*.vercel.app")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -82,8 +92,33 @@ TEMPLATES = [
 # Database (MySQL by default, SQLite optional for quick local runs/tests)
 # --------------------------------------------------------------------------
 DB_ENGINE = os.getenv("DB_ENGINE", "mysql").lower()
+# Supabase / Postgres: DATABASE_URL (or POSTGRES_URL from the Vercel Supabase integration)
+DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or ""
 
-if DB_ENGINE == "sqlite":
+if DATABASE_URL:
+    from urllib.parse import parse_qs, unquote, urlparse
+
+    _db = urlparse(DATABASE_URL)
+    _query = {k: v[0] for k, v in parse_qs(_db.query).items()}
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _db.path.lstrip("/") or "postgres",
+            "USER": unquote(_db.username or ""),
+            "PASSWORD": unquote(_db.password or ""),
+            "HOST": _db.hostname,
+            "PORT": _db.port or 5432,
+            # Serverless + Supabase pooler (PgBouncer transaction mode):
+            # no persistent connections, no server-side cursors, no prepared statements.
+            "CONN_MAX_AGE": 0,
+            "DISABLE_SERVER_SIDE_CURSORS": True,
+            "OPTIONS": {
+                "sslmode": _query.get("sslmode", "require"),
+                "prepare_threshold": None,
+            },
+        }
+    }
+elif DB_ENGINE == "sqlite":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -199,4 +234,11 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 # Public URL of the React app, used for links inside emails.
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+_vercel_host = os.getenv("VERCEL_PROJECT_PRODUCTION_URL") or os.getenv("VERCEL_URL")
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL", f"https://{_vercel_host}" if _vercel_host else "http://localhost:5173"
+).rstrip("/")
+
+# Shared secret for the scheduled reminder endpoint (/api/cron/reminders/).
+# Vercel Cron sends it as "Authorization: Bearer <CRON_SECRET>".
+CRON_SECRET = os.getenv("CRON_SECRET", "")

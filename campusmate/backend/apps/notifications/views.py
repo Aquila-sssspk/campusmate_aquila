@@ -1,6 +1,6 @@
 from django.utils import timezone
 from rest_framework import generics
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -78,3 +78,24 @@ class OutboxView(generics.ListAPIView):
 @permission_classes([AllowAny])
 def meta_view(_request):
     return Response(catalog_payload())
+
+
+@api_view(["GET", "POST"])
+@authentication_classes([])  # the Bearer value is the cron secret, not a JWT
+@permission_classes([AllowAny])
+def cron_reminders_view(request):
+    """
+    Scheduler entry point for the reminder worker (e.g. Vercel Cron).
+    Requires "Authorization: Bearer <CRON_SECRET>"; disabled when CRON_SECRET is unset.
+    """
+    import hmac
+
+    from django.conf import settings
+
+    from .reminders import process_due_reminders
+
+    secret = settings.CRON_SECRET
+    supplied = request.headers.get("Authorization", "")
+    if not secret or not hmac.compare_digest(supplied, f"Bearer {secret}"):
+        return Response({"detail": "Forbidden"}, status=403)
+    return Response(process_due_reminders())

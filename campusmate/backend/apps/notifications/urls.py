@@ -9,4 +9,5 @@ urlpatterns = [
     path("notifications/<int:pk>/read/", views.NotificationReadView.as_view(), name="notification-read"),
     path("outbox/", views.OutboxView.as_view(), name="outbox"),
     path("meta/", views.meta_view, name="meta"),
+    path("cron/reminders/", views.cron_reminders_view, name="cron-reminders"),
 ]
