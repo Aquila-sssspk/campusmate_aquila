@@ -1,5 +1,4 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -71,43 +70,6 @@ class UserSerializer(serializers.ModelSerializer):
 
             sync_for_user(user)
         return user
-
-
-class RegisterSerializer(serializers.ModelSerializer):
-    """Self-registration is limited to students. Staff are created by admins.
-    Any "role" sent by the client is ignored (it is not a serializer field)."""
-
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
-
-    class Meta:
-        model = User
-        fields = (
-            "email", "password", "first_name", "last_name", "student_id",
-            "faculty", "department", "year_of_study",
-        )
-
-    validate_faculty = UserSerializer.validate_faculty
-    validate_department = UserSerializer.validate_department
-    validate_year_of_study = UserSerializer.validate_year_of_study
-
-    def validate_email(self, value):
-        value = value.lower().strip()
-        if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("An account with this email already exists.")
-        return value
-
-    def validate(self, attrs):
-        candidate = User(
-            email=attrs.get("email"),
-            first_name=attrs.get("first_name", ""),
-            last_name=attrs.get("last_name", ""),
-        )
-        validate_password(attrs["password"], user=candidate)
-        return attrs
-
-    def create(self, validated_data):
-        validated_data.pop("role", None)
-        return User.objects.create_user(role=User.Role.STUDENT, **validated_data)
 
 
 class CampusTokenObtainPairSerializer(TokenObtainPairSerializer):

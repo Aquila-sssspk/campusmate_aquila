@@ -80,7 +80,7 @@ export default function LoginPage() {
             required
           />
 
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">KBU Connect password</label>
           <input
             id="password"
             name="password"
@@ -121,16 +121,16 @@ export default function LoginPage() {
             {submitting ? "Signing in…" : "Sign In →"}
           </button>
           <p className="demo-hint">
-            New student? <Link to="/signup">Create an account</Link>
+            New student? <Link to="/signup">Verify with KBU Microsoft</Link>
           </p>
-          <div className="demo-accounts">
+          {import.meta.env.DEV && <div className="demo-accounts">
             <strong>Demo accounts</strong>
             <ul>
               <li>Student: student@kbuconnect.test / Student@1234</li>
               <li>Staff: staff@kbuconnect.test / Staff@1234</li>
               <li>Admin: admin@kbuconnect.test / Admin@1234</li>
             </ul>
-          </div>
+          </div>}
         </form>
       </div>
     </section>

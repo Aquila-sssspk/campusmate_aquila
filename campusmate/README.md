@@ -17,7 +17,7 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | Area | Status |
 |---|---|
 | Roles: Student, Staff, Admin; JWT auth (djangorestframework-simplejwt) | ✅ |
-| Public sign-up creates **students only** (any `role` sent is ignored) | ✅ |
+| Microsoft-verified signup creates **student accounts** | ✅ |
 | Server-side permissions: staff manage **their own** posts, admins manage all | ✅ |
 | Student profile: faculty, department, year, followed categories, email reminder toggle | ✅ |
 | Feed: "For you" (audience-matched, followed categories first) and "All announcements" (eligibility shown) | ✅ |
@@ -129,8 +129,7 @@ and `/static`. Supabase provides Postgres. Config: `vercel.json`, `backend/pypro
    | `DJANGO_SECRET_KEY` | a long random string |
    | `CRON_SECRET` | another long random string (protects `/api/cron/reminders/`) |
 
-3. Deploy. The backend build runs `migrate` and `seed_demo` against Supabase (idempotent; it
-   never resets data), so the demo accounts above work on the deployed site.
+3. Deploy. The backend build runs migrations against Supabase. Demo seed accounts are only for isolated demo databases.
 4. Check: `https://<your-app>.vercel.app/api/health/` should return `{"status": "ok"}`, then
    sign in at `https://<your-app>.vercel.app/`.
 
@@ -141,6 +140,27 @@ Notes:
 - The database settings disable persistent connections, server-side cursors and prepared
   statements, as required by Supabase's transaction pooler. The test suite passes against
   PostgreSQL 16 locally; the Vercel deployment itself has not been verified from this repo.
+
+## Microsoft student signup
+
+Use a single-tenant Microsoft Entra **Web** app for KBU. Register the redirect URI
+`<FRONTEND_URL>/api/auth/microsoft/callback/`. The React app and Django API must share
+an origin (the Vite proxy provides this locally). Configure the tenant ID, client ID,
+and client secret using the `MICROSOFT_*` settings in `.env.example`. Keep the secret on the backend.
+
+- Assign the `KBU.Student` Entra app role to approved students or the university-managed
+  student group. For a small approved roster, set `MICROSOFT_STUDENT_OBJECT_IDS` to comma-separated
+  Entra object IDs.
+- Set `MICROSOFT_STUDENT_EMAIL_DOMAINS` to the exact student email domains. Set
+  `MICROSOFT_TRUSTED_EMAIL_CLAIM` only if KBU IT confirms that claim reliably supplies the
+  official address. Otherwise, configure SMTP so students can prove mailbox ownership
+  with a link opened in the same browser as signup.
+- Students choose a KBU Connect password and enter their profile during signup. Future
+  sign-ins use the local email and password. Django account deactivation is required to
+  cut off local access when KBU deprovisions an account.
+- Existing accounts are not linked by email. Resolve collisions administratively.
+  On an existing deployment, remove or disable seeded accounts before giving real
+  students access. The build does not seed demo users automatically.
 
 ## Demo accounts
 
@@ -172,7 +192,7 @@ outbox table with its transport.
 ```bash
 # backend
 cd backend
-python manage.py test apps                    # 58 tests
+python manage.py test apps
 pip install -r requirements-dev.txt && ruff check .
 
 # frontend
@@ -218,12 +238,12 @@ Register disabled), and "Weekend volunteering trip" (Cancelled).
 
 ## API overview
 
-All endpoints except login/register/refresh/meta need `Authorization: Bearer <access>`.
+All endpoints except login/refresh/Microsoft signup/meta need `Authorization: Bearer <access>`.
 
 | Method | Endpoint | Who | Notes |
 |---|---|---|---|
 | POST | `/api/auth/login/`, `/api/auth/refresh/`, `/api/auth/logout/` | All | JWT |
-| POST | `/api/auth/register/` | Public | Always creates a student |
+| GET/POST | `/api/auth/microsoft/setup/` | Student signup | Reads verified setup state or completes registration |
 | GET/PATCH | `/api/auth/me/` | Signed in | Profile; `role` is read-only |
 | GET | `/api/meta/` | Public | Categories, sample faculties/departments |
 | GET | `/api/announcements/?tab=for_you\|all&search=&category=` | Signed in | Student feed |

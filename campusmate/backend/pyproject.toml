@@ -13,12 +13,12 @@ dependencies = [
     "cryptography>=42.0",
     "python-dotenv>=1.0,<2.0",
     "psycopg[binary]>=3.2,<4.0",
+    "msal>=1.32,<2.0",
 ]
 
 [tool.vercel]
 entrypoint = "config.wsgi:application"
 
 [tool.vercel.scripts]
-# Runs on every Vercel build, after dependencies are installed:
-# apply migrations to Supabase and load demo data (idempotent, never resets).
-build = "python manage.py migrate --noinput && python manage.py seed_demo"
+# Apply migrations during deployment. Seed demo accounts only on an isolated demo database.
+build = "python manage.py migrate --noinput"

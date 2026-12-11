@@ -51,6 +51,8 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=20, choices=Role.choices, default=Role.STUDENT, db_index=True
     )
+    microsoft_tenant_id = models.UUIDField(null=True, blank=True, editable=False)
+    microsoft_object_id = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     student_id = models.CharField(max_length=20, blank=True)
     # Student profile. Codes come from apps.core.catalog (sample values).
     faculty = models.CharField(max_length=60, blank=True)

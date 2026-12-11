@@ -186,7 +186,7 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ),
-    "DEFAULT_THROTTLE_RATES": {"anon": "60/min", "user": "600/min", "login": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "60/min", "user": "600/min", "login": "10/min", "student_signup": "20/min"},
 }
 
 SIMPLE_JWT = {
@@ -242,3 +242,17 @@ FRONTEND_URL = os.getenv(
 # Shared secret for the scheduled reminder endpoint (/api/cron/reminders/).
 # Vercel Cron sends it as "Authorization: Bearer <CRON_SECRET>".
 CRON_SECRET = os.getenv("CRON_SECRET", "")
+
+
+# Student signup uses the same origin for React and /api.
+MICROSOFT_TENANT_ID = os.getenv("MICROSOFT_TENANT_ID", "").strip()
+MICROSOFT_CLIENT_ID = os.getenv("MICROSOFT_CLIENT_ID", "").strip()
+MICROSOFT_CLIENT_SECRET = os.getenv("MICROSOFT_CLIENT_SECRET", "")
+MICROSOFT_STUDENT_ROLE = os.getenv("MICROSOFT_STUDENT_ROLE", "KBU.Student")
+MICROSOFT_STUDENT_OBJECT_IDS = env_list("MICROSOFT_STUDENT_OBJECT_IDS")
+MICROSOFT_STUDENT_EMAIL_DOMAINS = env_list("MICROSOFT_STUDENT_EMAIL_DOMAINS")
+# Set only when KBU confirms the claim carries the authoritative student email.
+MICROSOFT_TRUSTED_EMAIL_CLAIM = os.getenv("MICROSOFT_TRUSTED_EMAIL_CLAIM", "").strip()
+
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS = globals().get("CSRF_TRUSTED_ORIGINS", []) + CORS_ALLOWED_ORIGINS
