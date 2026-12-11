@@ -168,3 +168,9 @@ a.btn:hover { text-decoration: none; }
   .tab-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tab-short { display: inline; }
 }
+
+/* Whole feed card opens the detail page (stretched link; keyboard focus stays on the title link) */
+.announcement-card { position: relative; cursor: pointer; }
+.announcement-card .card-title-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
+.announcement-card .card-title-link:focus-visible { outline: none !important; }
+.announcement-card:has(.card-title-link:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
