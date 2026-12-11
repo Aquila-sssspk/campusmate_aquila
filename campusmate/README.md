@@ -10,6 +10,42 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 > departments, offices, people and announcements in the seed data are **sample / demo
 > content**. Faculty and department names are prefixed with "Sample".
 
+## Judging criteria map (KBU Hackathon 2026 rubric)
+
+**Live demo:** https://kbu-connect.vercel.app (use the **Quick demo login** buttons).
+
+| Rubric area | What we show | Where in the app |
+|---|---|---|
+| **Idea: problem alignment** | Announcements are scattered across LINE groups, Facebook pages and posters; students miss deadlines. KBU Connect puts them in one feed and reminds students before registration closes. | Feed, Saved, reminders |
+| **Idea: originality** | Audience targeting (faculty / department / year), relevance levels (Urgent → Optional), in-app registration forms with seat limits, a LINE-group QR shown only after registering, private notices to one student, and an FAQ assistant, all in one tool instead of a generic notice board. | Staff editor, detail page, Private notices tab, FAQ |
+| **Idea: value for users** | *Student:* sees only what applies to them, ranked by urgency, never misses a deadline. *Office staff:* one place to publish, collect registrations (CSV export) and see views, saves and clicks. *Admin:* moderates reported posts. | Feed "For you", Dashboard, Responses, Moderation |
+| **Implementation: core task** | Staff publishes → the right students see it → the student registers or saves → reminder. | Demo script below |
+| **Implementation: completeness** | One end-to-end path on live data; simulated parts are listed below. | |
+| **Implementation: technical** | Django REST API + React (Vite) on Vercel, PostgreSQL on Supabase. Permissions are checked on the server, not just hidden in the UI. Reminders are durable jobs with idempotent claims. 79 automated tests run on SQLite and Postgres. | `backend/apps/*`, `tests.py` |
+| **Implementation: reliability** | Clear empty, loading and error states; validation messages on every form; the limitations are listed below rather than hidden. | |
+| **UX/UI: user flow** | Role-based home pages, bottom tab bar on phones, the primary action (Register / Save) is the most prominent button. | |
+| **UX/UI: hierarchy and consistency** | Warm & Modern design system: one palette, DM Sans, one icon set (Lucide), and shared button, card and badge styles. | `styles/warm.css` |
+| **UX/UI: accessibility** | Visible keyboard focus, skip link, labelled inputs, AA-contrast text (charcoal on orange buttons), 44 px touch targets, responsive from 360 px to desktop. | |
+
+### 3-minute demo script
+
+1. **Login page.** Tap **International Office** (staff).
+2. **Create announcement:** title, description, relevance **Important**, audience *Selected students* → Sample Faculty of IT, Year 2; turn on the registration form with a seat limit of 30; optionally add a poster and a LINE QR for after registration. **Publish.**
+3. **Private notice:** **Private notices** → student ID `DEMO-6501` → "Please upload a passport copy" → Send.
+4. Log out, tap **Student**. "For you" shows the new post near the top with its relevance badge. Open it → fill in the form → **Register**; the LINE QR appears. **Save** it for a reminder.
+5. Feed → **Private notices** tab (count badge) → open the notice → **Mark as done**.
+6. **FAQ assistant:** ask "I lost my student card".
+7. Log out, tap **International Office** → Dashboard shows views, saves and registrations → **Responses** → **Export CSV**.
+8. *(Optional)* As Student, **Report** a post; as **Admin**, open **Moderation** → Remove with a reason → the post disappears for students and the author is notified.
+
+### Simulated or not production-ready (disclosed)
+
+- **Email reminders:** reminder jobs are scheduled and processed (daily Vercel cron in the free tier, or the worker locally). Unless SMTP variables are set, emails are **logged to a database outbox, not delivered**.
+- **All data is sample data:** faculties, departments, offices ("International Office" and "International Department" are demo accounts), people and announcements. Not official KBU information.
+- **Quick demo login** buttons exist only for judging and must be removed before real use.
+- **FAQ assistant** is keyword matching, not an AI model.
+- No KBU single sign-on; accounts are email/password.
+
 ---
 
 ## What works
@@ -37,7 +73,8 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | Relevance level per post: Urgent, Important, Necessary (default), Optional (FYI); badges and "For you" ordering | ✅ |
 | Private notices: staff find one student by exact student ID and send a personal notice (optional due date, "action required"); the student gets a notification, sees it under **Private notices** and can mark it done; staff see Read / Done status | ✅ |
 | FAQ assistant: everyone can ask a question in their own words; keyword matching (no AI service) ranks answers; staff add/edit their own entries, admins all; sample entries are marked demo | ✅ |
-| Pin to top and auto-expiry in the editor; 📌 badge; students report a post; admin **Moderation** page to remove (with reason, author notified), restore or dismiss reports | ✅ |
+| Students report a post; admin **Moderation** page to remove (with reason, author notified), restore or dismiss reports | ✅ |
+| Pin to top / auto-expiry (API and 📌 badge only; the editor controls were removed to keep the form short) | 🟡 |
 | Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
 | Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 
@@ -290,4 +327,5 @@ All endpoints except login/register/refresh/meta need `Authorization: Bearer <ac
 - No password reset, email verification or rate limiting beyond DRF throttles.
 - Posters are stored in Postgres (fine for a demo; use object storage such as Supabase Storage at scale).
   Only images are accepted; documents are linked, not uploaded.
-- Not deployed; no production hardening review beyond the existing CampusMate checklist.
+- Deployed as a test instance (Vercel + Supabase free tiers); no production hardening review beyond the existing CampusMate checklist.
+- Vercel free-tier cron runs once a day, so on the live demo a reminder can be up to a day late; the local worker runs every minute.

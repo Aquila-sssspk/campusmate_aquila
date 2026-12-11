@@ -67,8 +67,6 @@ function validate(form) {
     errors.registration_fields = "Every form field needs a label.";
   if (form.registration_fields.some((f) => f.type === "select" && !(f.options || []).some((o) => o.trim())))
     errors.registration_fields = "Dropdown fields need at least one option.";
-  if (form.expires_at && form.event_at && form.expires_at < form.event_at)
-    errors.expires_at = "The post would disappear before the event. Pick a later time or leave it empty.";
   if (form.registration_deadline && form.event_at && form.registration_deadline > form.event_at)
     errors.registration_deadline = "Registration should close before the event starts.";
   return errors;
@@ -319,19 +317,6 @@ export default function AnnouncementFormPage() {
               </label>
             ))}
           </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Visibility</legend>
-          <label className="switch-row">
-            <input type="checkbox" checked={form.pinned} onChange={(e) => set("pinned", e.target.checked)} />
-            📌 Pin to the top of students' feeds
-          </label>
-          <label htmlFor="expires_at">Hide automatically after (optional, Bangkok time)</label>
-          <input id="expires_at" type="datetime-local" value={form.expires_at}
-            onChange={(e) => set("expires_at", e.target.value)} aria-invalid={Boolean(errors.expires_at)} />
-          {fieldError("expires_at")}
-          <p className="muted small-note">After this time students no longer see the post. You still see it here.</p>
         </fieldset>
 
         <fieldset aria-describedby={errors.audience ? "audience-error" : undefined}>
