@@ -20,6 +20,7 @@ import NotificationsPage from "./pages/student/NotificationsPage";
 import SavedPage from "./pages/student/SavedPage";
 
 import AnnouncementFormPage from "./pages/staff/AnnouncementFormPage";
+import ModerationPage from "./pages/staff/ModerationPage";
 import ResponsesPage from "./pages/staff/ResponsesPage";
 import SendNoticePage from "./pages/staff/SendNoticePage";
 import StaffDashboardPage from "./pages/staff/StaffDashboardPage";
@@ -64,6 +65,9 @@ export default function App() {
             <Route path="announcements/:id/edit" element={<AnnouncementFormPage />} />
             <Route path="announcements/:id/responses" element={<ResponsesPage />} />
             <Route path="notices" element={<SendNoticePage />} />
+            <Route element={<RoleRoute role="admin" />}>
+              <Route path="moderation" element={<ModerationPage />} />
+            </Route>
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

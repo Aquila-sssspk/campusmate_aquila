@@ -47,5 +47,10 @@ export const announcementsApi = {
   responses: (id) => api.get(`/announcements/${id}/responses/`).then((r) => r.data),
   responsesCsv: (id) =>
     api.get(`/announcements/${id}/responses/`, { params: { export: "csv" }, responseType: "blob" }).then((r) => r.data),
+  report: (id, reason) => api.post(`/announcements/${id}/report/`, { reason }).then((r) => r.data),
+  moderation: () => api.get("/announcements/moderation/").then((r) => r.data),
+  takeDown: (id, reason) => api.post(`/announcements/${id}/remove/`, { reason }).then((r) => r.data),
+  restore: (id) => api.post(`/announcements/${id}/restore/`).then((r) => r.data),
+  dismissReports: (id) => api.post(`/announcements/${id}/dismiss-reports/`).then((r) => r.data),
   saved: (params) => api.get("/saved/", { params: cleanParams(params) }).then((r) => r.data),
 };

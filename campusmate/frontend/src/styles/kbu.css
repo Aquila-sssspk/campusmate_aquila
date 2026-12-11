@@ -283,3 +283,14 @@ button.chip { font: inherit; }
 .faq-tags { display: flex; gap: 6px; }
 .faq-answer { white-space: pre-wrap; margin: 0 0 8px; color: var(--text); }
 .faq-editor { margin-bottom: 14px; }
+
+/* Pin, report, moderation */
+.pin-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; }
+.report-line { margin: 18px 0 0; padding-top: 12px; border-top: 1px dashed var(--border); }
+.report-line .text-btn { color: var(--muted); font-size: 13px; }
+.confirm-dialog textarea { width: 100%; }
+.mod-list { display: grid; gap: 12px; }
+.mod-item { padding: 16px 18px; }
+.mod-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.mod-head p { margin: 2px 0 0; }
+.mod-reports { margin: 10px 0 12px; padding-left: 18px; display: grid; gap: 4px; }

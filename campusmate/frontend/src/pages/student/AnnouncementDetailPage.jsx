@@ -9,10 +9,11 @@ import RelevanceBadge from "../../components/announcements/RelevanceBadge";
 import SeatsBadge from "../../components/announcements/SeatsBadge";
 import RegistrationBadge, { DeadlineLine, DemoBadge } from "../../components/announcements/RegistrationBadge";
 import RegistrationForm from "../../components/announcements/RegistrationForm";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ErrorState from "../../components/ui/ErrorState";
 import Spinner from "../../components/ui/Spinner";
 import StatusBadge from "../../components/ui/StatusBadge";
-import { isPublisher } from "../../constants/options";
+import { isPublisher, ROLES } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { useAsync } from "../../hooks/useAsync";
@@ -25,6 +26,9 @@ export default function AnnouncementDetailPage() {
   const showToast = useToast();
   const { data: item, loading, error, reload, setData } = useAsync(() => announcementsApi.get(id), [id]);
   const [busy, setBusy] = useState(false);
+  const [modal, setModal] = useState(null); // "report" | "remove"
+  const [reason, setReason] = useState("");
+  const [modalError, setModalError] = useState("");
 
   if (loading && !item) return <Spinner />;
   if (error) {
@@ -44,6 +48,45 @@ export default function AnnouncementDetailPage() {
   const label = item.registration_enabled
     ? "Open link"
     : item.action_label || (item.registration_deadline ? "Register" : "View details");
+
+  const isAdmin = user.role === ROLES.ADMIN;
+  const openModal = (kind) => {
+    setReason("");
+    setModalError("");
+    setModal(kind);
+  };
+  const submitModal = async () => {
+    if (reason.trim().length < 5) {
+      setModalError("Please write at least 5 characters.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (modal === "report") {
+        await announcementsApi.report(item.id, reason.trim());
+        showToast("Thanks. An admin will review this post.", "success");
+      } else {
+        setData(await announcementsApi.takeDown(item.id, reason.trim()));
+        showToast("Post removed. Students can no longer see it.", "success");
+      }
+      setModal(null);
+    } catch (err) {
+      setModalError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const restore = async () => {
+    setBusy(true);
+    try {
+      setData(await announcementsApi.restore(item.id));
+      showToast("Post restored.", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggleSave = async () => {
     setBusy(true);
@@ -93,8 +136,27 @@ export default function AnnouncementDetailPage() {
         </div>
       )}
 
+      {item.removed_at && (
+        <div className="callout danger" role="alert">
+          <strong>Removed by an admin</strong> on {formatDateTime(item.removed_at)}. Students cannot see it.
+          {item.removal_reason && <> Reason: {item.removal_reason}</>}
+        </div>
+      )}
+      {publisher && item.is_expired && !item.removed_at && (
+        <div className="callout warn" role="note">
+          <strong>Expired.</strong> This post was hidden from students on {formatDateTime(item.expires_at)}.
+        </div>
+      )}
+      {isAdmin && item.open_reports > 0 && (
+        <div className="callout warn" role="note">
+          <strong>{item.open_reports} open report{item.open_reports === 1 ? "" : "s"}.</strong>{" "}
+          <Link to="/staff/moderation">Review in Moderation →</Link>
+        </div>
+      )}
+
       <article className="panel detail-article">
         <div className="card-badges">
+          {item.pinned && <span className="pin-badge">📌 Pinned</span>}
           <RelevanceBadge item={item} />
           <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
           <RegistrationBadge state={state} />
@@ -180,6 +242,16 @@ export default function AnnouncementDetailPage() {
               Edit
             </Link>
           )}
+          {isAdmin && !item.removed_at && item.status === "published" && (
+            <button type="button" className="btn btn-danger-outline" onClick={() => openModal("remove")} disabled={busy}>
+              Remove post
+            </button>
+          )}
+          {isAdmin && item.removed_at && (
+            <button type="button" className="btn btn-outline" onClick={restore} disabled={busy}>
+              Restore post
+            </button>
+          )}
         </div>
         {item.has_action && (
           <p className="muted small-note">Opens an external site. Clicking does not register you automatically.</p>
@@ -202,7 +274,34 @@ export default function AnnouncementDetailPage() {
                 : "Email reminders are off in your profile."}
           </p>
         )}
+        {user.role === "student" && (
+          <p className="report-line">
+            <button type="button" className="text-btn" onClick={() => openModal("report")}>
+              ⚑ Report a problem with this post
+            </button>
+          </p>
+        )}
       </article>
+
+      <ConfirmDialog
+        open={Boolean(modal)}
+        title={modal === "remove" ? "Remove this post?" : "Report this post"}
+        confirmLabel={modal === "remove" ? "Remove post" : "Send report"}
+        danger={modal === "remove"}
+        busy={busy}
+        onConfirm={submitModal}
+        onClose={() => setModal(null)}
+      >
+        <p className="muted small-note">
+          {modal === "remove"
+            ? "Students will no longer see it. The author is notified with your reason."
+            : "Only admins see reports. Tell us what is wrong, e.g. wrong date or misleading content."}
+        </p>
+        <label htmlFor="modal-reason">Reason</label>
+        <textarea id="modal-reason" rows={3} value={reason} maxLength={500}
+          onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(modalError)} />
+        {modalError && <p className="field-error" role="alert">{modalError}</p>}
+      </ConfirmDialog>
     </section>
   );
 }

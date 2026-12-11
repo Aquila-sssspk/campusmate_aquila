@@ -107,6 +107,10 @@ export default function StaffDashboardPage() {
             <div className="manage-main">
               <div className="card-badges">
                 <StatusBadge status={item.status} label={item.status_display} />
+                {item.pinned && <span className="pin-badge">📌 Pinned</span>}
+                {item.removed_at && <span className="reg-badge reg-cancelled">Removed by admin</span>}
+                {item.is_expired && !item.removed_at && <span className="status status-archived">Expired</span>}
+                {item.open_reports > 0 && <span className="reg-badge reg-closing_soon">⚑ {item.open_reports} report{item.open_reports === 1 ? "" : "s"}</span>}
                 <RelevanceBadge item={item} />
                 <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
                 <RegistrationBadge state={item.registration_state} />

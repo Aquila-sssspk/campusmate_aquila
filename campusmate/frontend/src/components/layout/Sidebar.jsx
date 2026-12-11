@@ -31,7 +31,11 @@ export default function Sidebar({ open }) {
   const navigate = useNavigate();
   const { unread } = useUnread();
 
-  const links = isPublisher(user) ? STAFF_LINKS : STUDENT_LINKS;
+  const links = !isPublisher(user)
+    ? STUDENT_LINKS
+    : user.role === ROLES.ADMIN
+      ? [...STAFF_LINKS.slice(0, 2), { to: "/staff/moderation", icon: "⚑", label: "Moderation" }, ...STAFF_LINKS.slice(2)]
+      : STAFF_LINKS;
 
   const handleLogout = async () => {
     await logout();

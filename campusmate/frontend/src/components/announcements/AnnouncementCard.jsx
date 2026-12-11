@@ -12,6 +12,7 @@ export default function AnnouncementCard({ item, showEligibility = false }) {
     <article className={`announcement-card kbu-card card-rel-${item.relevance}${cancelled ? " is-cancelled" : ""}`}>
       {item.poster_url && <PosterImage path={item.poster_url} alt="" className="card-poster" />}
       <div className="card-badges">
+        {item.pinned && <span className="pin-badge">📌 Pinned</span>}
         <RelevanceBadge item={item} />
         <span className={`category-badge cat-${item.category}`}>{item.category_display}</span>
         <RegistrationBadge state={item.registration_state} />

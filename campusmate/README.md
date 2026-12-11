@@ -37,7 +37,7 @@ Built for the KBU Hackathon (11 December 2026) on top of the team's CampusMate c
 | Relevance level per post: Urgent, Important, Necessary (default), Optional (FYI); badges and "For you" ordering | ✅ |
 | Private notices: staff find one student by exact student ID and send a personal notice (optional due date, "action required"); the student gets a notification, sees it under **Private notices** and can mark it done; staff see Read / Done status | ✅ |
 | FAQ assistant: everyone can ask a question in their own words; keyword matching (no AI service) ranks answers; staff add/edit their own entries, admins all; sample entries are marked demo | ✅ |
-| Pin to top, auto-expiry, student reports and admin removal/restore (API only; no screens yet) | 🟡 |
+| Pin to top and auto-expiry in the editor; 📌 badge; students report a post; admin **Moderation** page to remove (with reason, author notified), restore or dismiss reports | ✅ |
 | Metrics per post: unique student views, current saves, link clicks (labelled as clicks, not registrations) | ✅ |
 | Responsive UI with phone bottom navigation, visible focus, skip link, semantic forms | ✅ |
 

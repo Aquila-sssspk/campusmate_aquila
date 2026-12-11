@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 
-import { isPublisher } from "../../constants/options";
+import { isPublisher, ROLES } from "../../constants/options";
 import { useAuth } from "../../context/AuthContext";
 import { useUnread } from "../../context/UnreadContext";
 
@@ -22,7 +22,11 @@ const STAFF = [
 export default function BottomNav() {
   const { user } = useAuth();
   const { unread } = useUnread();
-  const links = isPublisher(user) ? STAFF : STUDENT;
+  const links = !isPublisher(user)
+    ? STUDENT
+    : user.role === ROLES.ADMIN
+      ? [...STAFF.slice(0, 2), { to: "/staff/moderation", icon: "⚑", label: "Reports" }, ...STAFF.slice(2)]
+      : STAFF;
   return (
     <nav className="bottom-nav" aria-label="Primary">
       {links.map((l) => (
