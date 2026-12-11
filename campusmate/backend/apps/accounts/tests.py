@@ -60,3 +60,23 @@ class AuthTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["role"], User.Role.STUDENT)
+
+    def test_register_ignores_requested_staff_or_admin_role(self):
+        for role in (User.Role.STAFF, User.Role.ADMIN):
+            email = f"sneaky.{role}@example.test"
+            response = self.client.post(
+                reverse("accounts:register"),
+                {"email": email, "password": "An0ther!Passw0rd", "first_name": "S",
+                 "last_name": "N", "role": role},
+            )
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(User.objects.get(email=email).role, User.Role.STUDENT)
+
+    def test_profile_rejects_department_from_other_faculty(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.patch(
+            reverse("accounts:me"),
+            {"faculty": "sample-business", "department": "sample-software"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

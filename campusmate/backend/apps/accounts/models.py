@@ -24,7 +24,7 @@ class UserManager(BaseUserManager):
     def create_superuser(self, email, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
-        extra_fields.setdefault("role", User.Role.STAFF)
+        extra_fields.setdefault("role", User.Role.ADMIN)
 
         if extra_fields.get("is_staff") is not True:
             raise ValueError("Superuser must have is_staff=True.")
@@ -35,15 +35,16 @@ class UserManager(BaseUserManager):
 
 class User(AbstractUser):
     """
-    CampusMate user.
+    KBU Connect user.
 
-    `role` drives application permissions (student vs. university staff).
+    `role` drives application permissions (student / staff / admin).
     Django's built-in `is_staff` flag only controls access to /admin/.
     """
 
     class Role(models.TextChoices):
         STUDENT = "student", "Student"
-        STAFF = "staff", "Administrative Staff"
+        STAFF = "staff", "Staff"
+        ADMIN = "admin", "Admin"
 
     username = None
     email = models.EmailField("email address", unique=True)
@@ -51,7 +52,14 @@ class User(AbstractUser):
         max_length=20, choices=Role.choices, default=Role.STUDENT, db_index=True
     )
     student_id = models.CharField(max_length=20, blank=True)
+    # Student profile. Codes come from apps.core.catalog (sample values).
+    faculty = models.CharField(max_length=60, blank=True)
     department = models.CharField(max_length=120, blank=True)
+    year_of_study = models.PositiveSmallIntegerField(null=True, blank=True)
+    followed_categories = models.JSONField(default=list, blank=True)
+    email_reminders = models.BooleanField(default=True)
+    # Staff: the office shown as "publisher" on announcements.
+    office = models.CharField(max_length=120, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
@@ -69,8 +77,13 @@ class User(AbstractUser):
         return self.role == self.Role.STUDENT
 
     @property
+    def is_admin_role(self) -> bool:
+        return self.role == self.Role.ADMIN
+
+    @property
     def is_staff_role(self) -> bool:
-        return self.role == self.Role.STAFF
+        """Staff or admin: may publish announcements and work the inquiry queue."""
+        return self.role in (self.Role.STAFF, self.Role.ADMIN)
 
     @property
     def display_name(self) -> str:

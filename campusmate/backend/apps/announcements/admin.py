@@ -1,13 +1,17 @@
 from django.contrib import admin
 
-from .models import Announcement
+from .models import ActionClick, Announcement, AnnouncementView, SavedAnnouncement
 
 
 @admin.register(Announcement)
 class AnnouncementAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "audience", "status", "publish_date", "created_by")
-    list_filter = ("status", "category", "audience", "publish_date")
-    search_fields = ("title", "content", "department")
-    date_hierarchy = "publish_date"
+    list_display = ("title", "category", "status", "published_at", "registration_deadline", "created_by")
+    list_filter = ("status", "category", "is_demo")
+    search_fields = ("title", "description")
     autocomplete_fields = ("created_by",)
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "publish_notified_at")
+
+
+admin.site.register(SavedAnnouncement)
+admin.site.register(AnnouncementView)
+admin.site.register(ActionClick)

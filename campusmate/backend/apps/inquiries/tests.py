@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -17,9 +18,9 @@ class InquiryApiTests(APITestCase):
             email="a@uni.ac.th", password="x", role=User.Role.STAFF
         )
         self.announcement = Announcement.objects.create(
-            title="Registration open", content="Body", status=Announcement.Status.PUBLISHED
+            title="Registration open", description="Body", status=Announcement.Status.PUBLISHED, published_at=timezone.now()
         )
-        self.draft = Announcement.objects.create(title="Secret draft", content="Body")
+        self.draft = Announcement.objects.create(title="Secret draft", description="Body")
         self.own = Inquiry.objects.create(
             student=self.student, subject="Mine", message="My question here"
         )

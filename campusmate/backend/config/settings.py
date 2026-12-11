@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.announcements",
     "apps.inquiries",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -178,3 +179,24 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
+
+# --------------------------------------------------------------------------
+# Email (KBU Connect reminders)
+# Without SMTP_HOST, emails are only stored in the local dev outbox
+# (visible at /outbox in the app) and are NOT delivered.
+# --------------------------------------------------------------------------
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+DEFAULT_FROM_EMAIL = os.getenv("EMAIL_FROM", "KBU Connect (demo) <no-reply@example.com>")
+if SMTP_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = SMTP_HOST
+    EMAIL_PORT = int(os.getenv("SMTP_PORT", "587"))
+    EMAIL_HOST_USER = os.getenv("SMTP_USER", "")
+    EMAIL_HOST_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+    EMAIL_USE_TLS = env_bool("SMTP_USE_TLS", True)
+    EMAIL_TIMEOUT = 20
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# Public URL of the React app, used for links inside emails.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")

@@ -2,54 +2,78 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from apps.core.catalog import CATEGORIES
 from apps.core.models import TimeStampedModel
 
 
 class AnnouncementQuerySet(models.QuerySet):
-    def published(self):
+    def student_visible(self):
+        """What students may browse: published posts, plus cancelled ones so the
+        cancellation stays visible. Drafts and archived posts are never shown."""
         return self.filter(
-            status=Announcement.Status.PUBLISHED,
-            publish_date__lte=timezone.localdate(),
+            status__in=[Announcement.Status.PUBLISHED, Announcement.Status.CANCELLED],
+            published_at__isnull=False,
+            published_at__lte=timezone.now(),
         )
 
     def visible_to(self, user):
-        """Staff see everything; students see published, non-staff-only notices."""
-        if getattr(user, "is_staff_role", False):
+        """Admins see everything; staff see student-visible posts plus their own;
+        students see student-visible posts only."""
+        if getattr(user, "is_admin_role", False):
             return self
-        return self.published().exclude(audience=Announcement.Audience.STAFF_ONLY)
+        if getattr(user, "is_staff_role", False):
+            return self.filter(
+                models.Q(pk__in=self.student_visible().values("pk")) | models.Q(created_by=user)
+            )
+        return self.student_visible()
+
+    def managed_by(self, user):
+        if getattr(user, "is_admin_role", False):
+            return self
+        if getattr(user, "is_staff_role", False):
+            return self.filter(created_by=user)
+        return self.none()
 
 
 class Announcement(TimeStampedModel):
-    class Category(models.TextChoices):
-        ACADEMIC = "academic", "Academic"
-        REGISTRATION = "registration", "Registration"
-        EXAMINATION = "examination", "Examination"
-        EVENTS = "events", "Events"
-        GENERAL = "general", "General"
-
-    class Audience(models.TextChoices):
-        ALL_STUDENTS = "all", "All Students"
-        UNDERGRADUATE = "undergraduate", "Undergraduate Students"
-        POSTGRADUATE = "postgraduate", "Postgraduate Students"
-        STAFF_ONLY = "staff", "Staff Only"
+    Category = models.TextChoices("Category", [(v.upper(), (v, l)) for v, l in CATEGORIES])
 
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         PUBLISHED = "published", "Published"
+        ARCHIVED = "archived", "Archived"
+        CANCELLED = "cancelled", "Cancelled"
 
     title = models.CharField(max_length=200)
+    description = models.TextField()
     category = models.CharField(
-        max_length=20, choices=Category.choices, default=Category.GENERAL, db_index=True
+        max_length=20, choices=Category.choices, default="general", db_index=True
     )
-    audience = models.CharField(
-        max_length=20, choices=Audience.choices, default=Audience.ALL_STUDENTS
-    )
-    department = models.CharField(max_length=120, default="University Administration")
-    content = models.TextField()
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True
     )
-    publish_date = models.DateField(default=timezone.localdate)
+    # Audience. audience_all=True targets every student. Otherwise each non-empty
+    # list restricts (OR within a list, AND across lists); empty lists don't restrict.
+    audience_all = models.BooleanField(default=True)
+    audience_faculties = models.JSONField(default=list, blank=True)
+    audience_departments = models.JSONField(default=list, blank=True)
+    audience_years = models.JSONField(default=list, blank=True)
+
+    # Optional event details. Event date and registration deadline are separate.
+    event_at = models.DateTimeField(null=True, blank=True)
+    location = models.CharField(max_length=200, blank=True)
+    registration_deadline = models.DateTimeField(null=True, blank=True, db_index=True)
+    action_label = models.CharField(max_length=40, blank=True)
+    action_url = models.URLField(max_length=500, blank=True)
+
+    publisher_name = models.CharField(
+        max_length=120, blank=True, help_text="Office shown as the publisher."
+    )
+    is_demo = models.BooleanField(default=False)
+    published_at = models.DateTimeField(null=True, blank=True)
+    # Set exactly once, atomically, when "new announcement" notifications go out.
+    publish_notified_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -61,8 +85,11 @@ class Announcement(TimeStampedModel):
     objects = AnnouncementQuerySet.as_manager()
 
     class Meta:
-        ordering = ["-publish_date", "-created_at"]
-        indexes = [models.Index(fields=["status", "publish_date"])]
+        ordering = ["-published_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["status", "published_at"]),
+            models.Index(fields=["created_by", "status"]),
+        ]
 
     def __str__(self) -> str:
         return self.title
@@ -70,3 +97,51 @@ class Announcement(TimeStampedModel):
     @property
     def is_published(self) -> bool:
         return self.status == self.Status.PUBLISHED
+
+    @property
+    def is_cancelled(self) -> bool:
+        return self.status == self.Status.CANCELLED
+
+    @property
+    def publisher(self) -> str:
+        if self.publisher_name:
+            return self.publisher_name
+        if self.created_by:
+            return self.created_by.office or self.created_by.display_name
+        return "University staff"
+
+
+class SavedAnnouncement(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saves")
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="saves")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "announcement"], name="unique_save_per_user")
+        ]
+        ordering = ["-created_at"]
+
+
+class AnnouncementView(models.Model):
+    """One row per (student, announcement): counts unique authenticated viewers."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="views")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "announcement"], name="unique_view_per_user")
+        ]
+
+
+class ActionClick(models.Model):
+    """A click on the external action link. NOT a completed registration."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    announcement = models.ForeignKey(Announcement, on_delete=models.CASCADE, related_name="clicks")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["announcement", "created_at"])]

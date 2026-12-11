@@ -13,8 +13,9 @@ class UserAdmin(BaseUserAdmin):
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal info", {"fields": ("first_name", "last_name", "student_id", "department")}),
-        ("CampusMate role", {"fields": ("role",)}),
+        ("Personal info", {"fields": ("first_name", "last_name", "student_id", "office")}),
+        ("Student profile", {"fields": ("faculty", "department", "year_of_study", "followed_categories", "email_reminders")}),
+        ("KBU Connect role", {"fields": ("role",)}),
         (
             "Permissions",
             {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
